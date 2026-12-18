@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/booking_payment_review_section.dart';
 import '../widgets/booking_photos_section.dart';
 import '../widgets/service_ui_helpers.dart';
 
@@ -670,6 +671,19 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
+
+                    if (booking.status == 'completed') ...[
+                      SrkFadeSlideIn(
+                        delay: const Duration(milliseconds: 130),
+                        child: BookingPaymentSection(booking: booking),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      SrkFadeSlideIn(
+                        delay: const Duration(milliseconds: 140),
+                        child: BookingReviewSection(booking: booking),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                    ],
 
                     SrkFadeSlideIn(
                       delay: const Duration(milliseconds: 150),

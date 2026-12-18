@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../models/media_models.dart';
+import '../models/payment_review_models.dart';
 
 import '../models/booking_models.dart';
 import '../network/api_client.dart';
@@ -198,6 +199,78 @@ class BookingRepository {
         throw ApiException('Konten media kosong.');
       }
       return data is Uint8List ? data : Uint8List.fromList(data);
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<BookingInvoiceModel> getInvoice(String bookingPublicId) async {
+    try {
+      final response =
+          await _apiClient.dio.get('/bookings/$bookingPublicId/invoice');
+      final data = (response.data as Map<String, dynamic>)['data']
+          as Map<String, dynamic>;
+      return BookingInvoiceModel.fromJson(data);
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<BookingPaymentModel> initiatePayment(
+    String bookingPublicId, {
+    required String method,
+    String? paymentChannel,
+  }) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/bookings/$bookingPublicId/payments',
+        data: {
+          'method': method,
+          if (paymentChannel != null && paymentChannel.trim().isNotEmpty)
+            'payment_channel': paymentChannel.trim(),
+        },
+      );
+      final data = (response.data as Map<String, dynamic>)['data']
+          as Map<String, dynamic>;
+      return BookingPaymentModel.fromJson(data);
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<BookingReviewModel?> getReview(String bookingPublicId) async {
+    try {
+      final response =
+          await _apiClient.dio.get('/bookings/$bookingPublicId/review');
+      final raw = (response.data as Map<String, dynamic>)['data'];
+      if (raw is Map<String, dynamic>) {
+        return BookingReviewModel.fromJson(raw);
+      }
+      return null;
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<BookingReviewModel> submitReview(
+    String bookingPublicId, {
+    required int rating,
+    String? comment,
+    List<String> tags = const [],
+  }) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/bookings/$bookingPublicId/review',
+        data: {
+          'rating': rating,
+          if (comment != null && comment.trim().isNotEmpty)
+            'comment': comment.trim(),
+          if (tags.isNotEmpty) 'tags': tags,
+        },
+      );
+      final data = (response.data as Map<String, dynamic>)['data']
+          as Map<String, dynamic>;
+      return BookingReviewModel.fromJson(data);
     } on DioException catch (e) {
       throw ApiClient.mapDioError(e);
     }

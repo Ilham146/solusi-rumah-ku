@@ -7,6 +7,7 @@ use App\Modules\Bookings\Enums\BookingStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Booking extends Model
@@ -100,5 +101,20 @@ class Booking extends Model
     public function offers(): HasMany
     {
         return $this->hasMany(BookingOffer::class);
+    }
+
+    public function invoice(): HasOne
+    {
+        return $this->hasOne(BookingInvoice::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(BookingPayment::class)->orderByDesc('id');
+    }
+
+    public function review(): HasOne
+    {
+        return $this->hasOne(BookingReview::class);
     }
 }

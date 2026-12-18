@@ -6,6 +6,7 @@ export 'src/models/booking_models.dart';
 export 'src/models/home_models.dart';
 export 'src/models/media_models.dart';
 export 'src/models/mitra_models.dart';
+export 'src/models/payment_review_models.dart';
 export 'src/models/service_models.dart';
 export 'src/network/api_client.dart';
 export 'src/realtime/reverb_client.dart';

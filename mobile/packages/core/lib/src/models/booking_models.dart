@@ -1,4 +1,5 @@
 import 'media_models.dart';
+import 'payment_review_models.dart';
 
 int? _asInt(dynamic value) {
   if (value == null) return null;
@@ -198,6 +199,8 @@ class BookingModel {
     this.address,
     this.technician,
     this.photos = const [],
+    this.invoice,
+    this.review,
     this.statusHistories = const [],
   });
 
@@ -226,6 +229,11 @@ class BookingModel {
   final BookingAddressRefModel? address;
   final BookingTechnicianModel? technician;
   final List<BookingPhotoModel> photos;
+  final BookingInvoiceModel? invoice;
+  final BookingReviewModel? review;
+
+  bool get canReview =>
+      status == 'completed' && review == null && technician != null;
   final List<BookingStatusHistoryModel> statusHistories;
 
   bool get isTerminal =>
@@ -287,6 +295,16 @@ class BookingModel {
           if (item is Map<String, dynamic>)
             BookingPhotoModel.fromJson(item),
       ],
+      invoice: json['invoice'] is Map<String, dynamic>
+          ? BookingInvoiceModel.fromJson(
+              json['invoice'] as Map<String, dynamic>,
+            )
+          : null,
+      review: json['review'] is Map<String, dynamic>
+          ? BookingReviewModel.fromJson(
+              json['review'] as Map<String, dynamic>,
+            )
+          : null,
       statusHistories: [
         for (final item in rawHistories)
           if (item is Map<String, dynamic>)

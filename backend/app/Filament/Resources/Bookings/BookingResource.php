@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Bookings;
 use App\Filament\Resources\Bookings\Pages\EditBooking;
 use App\Filament\Resources\Bookings\Pages\ListBookings;
 use App\Filament\Resources\Bookings\RelationManagers\OffersRelationManager;
+use App\Filament\Resources\Bookings\RelationManagers\PaymentsRelationManager;
 use App\Filament\Resources\Bookings\RelationManagers\PhotosRelationManager;
 use App\Filament\Resources\Bookings\RelationManagers\StatusHistoriesRelationManager;
 use App\Filament\Resources\Bookings\Schemas\BookingForm;
@@ -53,6 +54,7 @@ class BookingResource extends Resource
         return [
             OffersRelationManager::class,
             PhotosRelationManager::class,
+            PaymentsRelationManager::class,
             StatusHistoriesRelationManager::class,
         ];
     }

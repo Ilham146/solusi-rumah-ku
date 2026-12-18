@@ -1,5 +1,6 @@
 import 'booking_models.dart';
 import 'media_models.dart';
+import 'payment_review_models.dart';
 
 int? _mInt(dynamic value) {
   if (value == null) return null;
@@ -425,6 +426,8 @@ class MitraBookingModel {
     this.address,
     this.serviceLocation,
     this.photos = const [],
+    this.invoice,
+    this.review,
     this.statusHistories = const [],
   });
 
@@ -451,6 +454,8 @@ class MitraBookingModel {
   final MitraAddressInfoModel? address;
   final MitraCoordinatesModel? serviceLocation;
   final List<BookingPhotoModel> photos;
+  final BookingInvoiceModel? invoice;
+  final BookingReviewModel? review;
   final List<BookingStatusHistoryModel> statusHistories;
 
   bool get isTerminal =>
@@ -521,6 +526,16 @@ class MitraBookingModel {
           if (item is Map<String, dynamic>)
             BookingPhotoModel.fromJson(item),
       ],
+      invoice: json['invoice'] is Map<String, dynamic>
+          ? BookingInvoiceModel.fromJson(
+              json['invoice'] as Map<String, dynamic>,
+            )
+          : null,
+      review: json['review'] is Map<String, dynamic>
+          ? BookingReviewModel.fromJson(
+              json['review'] as Map<String, dynamic>,
+            )
+          : null,
       statusHistories: [
         for (final item in rawHistories)
           if (item is Map<String, dynamic>)

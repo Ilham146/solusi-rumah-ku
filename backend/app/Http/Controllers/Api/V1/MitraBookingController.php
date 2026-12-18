@@ -103,6 +103,9 @@ class MitraBookingController extends Controller
                     TechnicianProfile::query()
                         ->whereKey($profile->id)
                         ->increment('completed_jobs_count');
+
+                    app(\App\Modules\Payments\Services\BookingInvoiceService::class)
+                        ->ensureInvoiceForCompletedBooking($transitioned);
                 }
 
                 return $transitioned->refresh();
@@ -204,6 +207,18 @@ class MitraBookingController extends Controller
             $payload['photos'] = $photos
                 ->map(fn (\App\Models\BookingPhoto $photo): array => $mediaService->transformBookingPhoto($photo, $booking, 'mitra/bookings'))
                 ->values();
+
+            $invoiceService = app(\App\Modules\Payments\Services\BookingInvoiceService::class);
+            $invoice = $booking->relationLoaded('invoice')
+                ? $booking->invoice
+                : $booking->invoice()->with('payments')->first();
+            $payload['invoice'] = $invoice !== null ? $invoiceService->transformInvoice($invoice) : null;
+
+            $reviewService = app(\App\Modules\Reviews\Services\BookingReviewService::class);
+            $review = $booking->relationLoaded('review')
+                ? $booking->review
+                : $booking->review()->with('customer:id,name')->first();
+            $payload['review'] = $review !== null ? $reviewService->transformReview($review) : null;
 
             $payload['status_histories'] = $booking->statusHistories
                 ->map(fn (BookingStatusHistory $h): array => [

@@ -85,4 +85,9 @@ class TechnicianProfile extends Model
     {
         return $this->hasMany(Booking::class);
     }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(BookingReview::class)->orderByDesc('id');
+    }
 }

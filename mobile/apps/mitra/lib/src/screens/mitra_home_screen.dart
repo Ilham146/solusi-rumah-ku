@@ -610,15 +610,35 @@ class _MitraHomeScreenState extends ConsumerState<MitraHomeScreen> {
                 ],
               ),
               const SizedBox(height: AppSpacing.sm),
-              _QuickActionTile(
-                icon: Icons.verified_user_outlined,
-                title: 'Dokumen KYC',
-                subtitle: profile.verificationStatus == 'verified'
-                    ? 'Identitas sudah terverifikasi'
-                    : 'Unggah KTP, SKCK, atau sertifikat',
-                accentColor: AppColors.sage,
-                accentBg: AppColors.sageSoft,
-                onTap: () => context.push('/documents'),
+              Row(
+                children: [
+                  Expanded(
+                    child: _QuickActionTile(
+                      icon: Icons.verified_user_outlined,
+                      title: 'Dokumen KYC',
+                      subtitle: profile.verificationStatus == 'verified'
+                          ? 'Terverifikasi'
+                          : 'Unggah berkas',
+                      accentColor: AppColors.sage,
+                      accentBg: AppColors.sageSoft,
+                      onTap: () => context.push('/documents'),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: _QuickActionTile(
+                      icon: Icons.star_outline_rounded,
+                      title: 'Ulasan',
+                      subtitle: profile.ratingAvg != null &&
+                              profile.ratingAvg! > 0
+                          ? 'Rating ${profile.ratingAvg!.toStringAsFixed(1)} / 5'
+                          : 'Belum ada ulasan',
+                      accentColor: AppColors.sage,
+                      accentBg: AppColors.sageSoft,
+                      onTap: () => context.push('/reviews'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

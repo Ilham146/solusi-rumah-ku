@@ -118,3 +118,8 @@ final mitraMediaBytesProvider = FutureProvider.autoDispose
     .family<Uint8List, String>((ref, contentPath) async {
   return ref.watch(mitraRepositoryProvider).fetchMediaBytes(contentPath);
 });
+
+final mitraReviewsProvider =
+    FutureProvider.autoDispose<PaginatedMitraReviewsModel>((ref) async {
+  return ref.watch(mitraRepositoryProvider).listReviews(page: 1);
+});

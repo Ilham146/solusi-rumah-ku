@@ -2,11 +2,16 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BookingController;
+use App\Http\Controllers\Api\V1\BookingPaymentController;
 use App\Http\Controllers\Api\V1\BookingPhotoController;
+use App\Http\Controllers\Api\V1\BookingReviewController;
 use App\Http\Controllers\Api\V1\HomeController;
 use App\Http\Controllers\Api\V1\MitraBookingController;
 use App\Http\Controllers\Api\V1\MitraBookingPhotoController;
 use App\Http\Controllers\Api\V1\MitraDocumentController;
+use App\Http\Controllers\Api\V1\MitraPaymentController;
+use App\Http\Controllers\Api\V1\MitraReviewController;
+use App\Http\Controllers\Api\V1\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\MitraOfferController;
 use App\Http\Controllers\Api\V1\MitraProfileController;
 use App\Http\Controllers\Api\V1\ServiceCatalogController;
@@ -60,6 +65,14 @@ Route::prefix('v1')->group(function () {
             ->whereUuid(['booking', 'photo']);
         Route::delete('bookings/{booking:public_id}/photos/{photo:public_id}', [BookingPhotoController::class, 'destroy'])
             ->whereUuid(['booking', 'photo']);
+        Route::get('bookings/{booking:public_id}/invoice', [BookingPaymentController::class, 'showInvoice'])
+            ->whereUuid('booking');
+        Route::post('bookings/{booking:public_id}/payments', [BookingPaymentController::class, 'store'])
+            ->whereUuid('booking');
+        Route::get('bookings/{booking:public_id}/review', [BookingReviewController::class, 'show'])
+            ->whereUuid('booking');
+        Route::post('bookings/{booking:public_id}/review', [BookingReviewController::class, 'store'])
+            ->whereUuid('booking');
     });
 
     Route::prefix('mitra')
@@ -98,5 +111,13 @@ Route::prefix('v1')->group(function () {
                 ->whereUuid(['booking', 'photo']);
             Route::delete('bookings/{booking:public_id}/photos/{photo:public_id}', [MitraBookingPhotoController::class, 'destroy'])
                 ->whereUuid(['booking', 'photo']);
+            Route::get('bookings/{booking:public_id}/invoice', [MitraPaymentController::class, 'showInvoice'])
+                ->whereUuid('booking');
+            Route::post('bookings/{booking:public_id}/payments/{payment:public_id}/confirm-cash', [MitraPaymentController::class, 'confirmCash'])
+                ->whereUuid(['booking', 'payment']);
+            Route::get('reviews', [MitraReviewController::class, 'index']);
         });
 });
+
+Route::post('v1/webhooks/payments/midtrans', [PaymentWebhookController::class, 'midtrans'])
+    ->middleware('throttle:60,1');

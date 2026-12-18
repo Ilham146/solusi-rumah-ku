@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../models/media_models.dart';
+import '../models/payment_review_models.dart';
 
 import '../models/mitra_models.dart';
 import '../network/api_client.dart';
@@ -390,6 +391,48 @@ class MitraRepository {
         throw ApiException('Konten media kosong.');
       }
       return data is Uint8List ? data : Uint8List.fromList(data);
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<BookingInvoiceModel> getBookingInvoice(String bookingPublicId) async {
+    try {
+      final response =
+          await _apiClient.dio.get('/mitra/bookings/$bookingPublicId/invoice');
+      final data = (response.data as Map<String, dynamic>)['data']
+          as Map<String, dynamic>;
+      return BookingInvoiceModel.fromJson(data);
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<BookingPaymentModel> confirmCashPayment(
+    String bookingPublicId,
+    String paymentPublicId,
+  ) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/mitra/bookings/$bookingPublicId/payments/$paymentPublicId/confirm-cash',
+      );
+      final data = (response.data as Map<String, dynamic>)['data']
+          as Map<String, dynamic>;
+      return BookingPaymentModel.fromJson(data);
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<PaginatedMitraReviewsModel> listReviews({int page = 1}) async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/mitra/reviews',
+        queryParameters: {'page': page},
+      );
+      return PaginatedMitraReviewsModel.fromJson(
+        response.data as Map<String, dynamic>,
+      );
     } on DioException catch (e) {
       throw ApiClient.mapDioError(e);
     }

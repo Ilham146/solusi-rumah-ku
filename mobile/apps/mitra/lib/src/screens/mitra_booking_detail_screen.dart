@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/mitra_booking_payment_review_section.dart';
 import '../widgets/mitra_booking_photos_section.dart';
 import '../widgets/mitra_ui_helpers.dart';
 
@@ -609,6 +610,20 @@ class _MitraBookingDetailScreenState
               ],
             ),
           ),
+        ],
+        if (booking.status == 'completed') ...[
+          const SizedBox(height: AppSpacing.lg),
+          SrkFadeSlideIn(
+            delay: const Duration(milliseconds: 165),
+            child: MitraBookingPaymentSection(booking: booking),
+          ),
+          if (booking.review != null) ...[
+            const SizedBox(height: AppSpacing.lg),
+            SrkFadeSlideIn(
+              delay: const Duration(milliseconds: 175),
+              child: MitraBookingReviewSection(review: booking.review!),
+            ),
+          ],
         ],
         const SizedBox(height: AppSpacing.lg),
         SrkFadeSlideIn(
