@@ -1,4 +1,11 @@
 import 'package:core/core.dart';
+import 'package:design_system/design_system.dart'
+    show
+        SrkFadeSlideIn,
+        SrkHairlineCard,
+        SrkLiveDot,
+        SrkMonogramBadge,
+        SrkPressScale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +38,9 @@ class _MitraHomeScreenState extends ConsumerState<MitraHomeScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Keluar dari Aplikasi?'),
         content: const Text(
           'Sesi perangkat ini akan diakhiri. Anda perlu verifikasi OTP lagi saat masuk.',
@@ -91,6 +101,18 @@ class _MitraHomeScreenState extends ConsumerState<MitraHomeScreen> {
     }
   }
 
+  void _onOnlinePillTap(MitraProfileModel profile) {
+    if (_updating) return;
+    if (!profile.isVerified && !profile.isOnline) {
+      showMitraSnackBar(
+        context,
+        'Status Online aktif setelah profil diverifikasi admin.',
+      );
+      return;
+    }
+    _updateToggle(isOnline: !profile.isOnline);
+  }
+
   Future<void> _openEditProfile(MitraProfileModel profile) async {
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -115,6 +137,31 @@ class _MitraHomeScreenState extends ConsumerState<MitraHomeScreen> {
     }
   }
 
+  String _greetingName(MitraProfileModel? profile, AuthUser? user) {
+    final raw = (user?.name.trim().isNotEmpty == true)
+        ? user!.name.trim()
+        : (profile?.businessName?.trim().isNotEmpty == true
+            ? profile!.businessName!.trim()
+            : 'Mitra');
+    final first = raw.split(RegExp(r'\s+')).first;
+    return first.isEmpty ? 'Mitra' : first;
+  }
+
+  String _initialsFrom(String raw) {
+    final parts = raw
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'MT';
+    if (parts.length == 1) {
+      return parts.first.length >= 2
+          ? parts.first.substring(0, 2).toUpperCase()
+          : parts.first.toUpperCase();
+    }
+    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final profileAsync = ref.watch(mitraProfileProvider);
@@ -125,46 +172,184 @@ class _MitraHomeScreenState extends ConsumerState<MitraHomeScreen> {
     };
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Beranda Mitra'),
-        actions: [
-          IconButton(
-            onPressed: _refresh,
-            tooltip: 'Muat ulang',
-            icon: const Icon(Icons.refresh),
-          ),
-          IconButton(
-            onPressed: _confirmLogout,
-            tooltip: 'Keluar',
-            icon: const Icon(Icons.logout),
-          ),
-        ],
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          color: AppColors.sage,
+          backgroundColor: AppColors.white,
+          onRefresh: _refresh,
+          child: switch (profileAsync) {
+            AsyncLoading() => _buildLoadingState(user),
+            AsyncError(:final error) => ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.xl,
+                ),
+                children: [
+                  _buildTopBar(context, null, user),
+                  const SizedBox(height: AppSpacing.lg),
+                  MitraErrorRetryCard(
+                    message: error is ApiException
+                        ? error.message
+                        : 'Gagal memuat profil mitra.',
+                    onRetry: _refresh,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  TextButton(
+                    onPressed: _confirmLogout,
+                    child: const Text('Masuk Ulang dengan OTP'),
+                  ),
+                ],
+              ),
+            AsyncData(:final value) => value == null
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.xl,
+                    ),
+                    children: [
+                      _buildTopBar(context, null, user),
+                      const SizedBox(height: AppSpacing.lg),
+                      _MitraOnboardingView(user: user),
+                    ],
+                  )
+                : _buildDashboard(context, value, user),
+          },
+        ),
       ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: switch (profileAsync) {
-          AsyncLoading() => const Center(child: CircularProgressIndicator()),
-          AsyncError(:final error) => ListView(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              children: [
-                MitraErrorRetryCard(
-                  message: error is ApiException
-                      ? error.message
-                      : 'Gagal memuat profil mitra.',
-                  onRetry: _refresh,
+    );
+  }
+
+  Widget _buildLoadingState(AuthUser? user) {
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      children: [
+        _buildTopBar(context, null, user),
+        const SizedBox(height: 96),
+        const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(
+                color: AppColors.sage,
+                strokeWidth: 2.5,
+              ),
+              SizedBox(height: AppSpacing.md),
+              Text(
+                'Memuat beranda mitra...',
+                style: TextStyle(color: AppColors.inkMuted),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTopBar(
+    BuildContext context,
+    MitraProfileModel? profile,
+    AuthUser? user,
+  ) {
+    final textTheme = Theme.of(context).textTheme;
+    final online = profile?.isOnline ?? false;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Selamat datang,',
+                style: textTheme.bodyMedium?.copyWith(
+                  color: AppColors.inkMuted,
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                TextButton(
-                  onPressed: _confirmLogout,
-                  child: const Text('Masuk Ulang dengan OTP'),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                _greetingName(profile, user),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                  letterSpacing: -0.4,
                 ),
-              ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        if (profile != null) ...[
+          SrkPressScale(
+            child: Material(
+              color: online
+                  ? AppColors.sageSoft.withValues(alpha: 0.96)
+                  : AppColors.white.withValues(alpha: 0.92),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+                side: BorderSide(
+                  color: online
+                      ? AppColors.softSage.withValues(alpha: 0.45)
+                      : AppColors.border,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => _onOnlinePillTap(profile),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SrkLiveDot(
+                        active: online,
+                        activeColor: AppColors.sage,
+                        inactiveColor: const Color(0xFF8C9B94),
+                        size: 7,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        online ? 'Online' : 'Offline',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: online ? AppColors.sageDark : AppColors.inkMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          AsyncData(:final value) when value == null =>
-            _MitraOnboardingView(user: user),
-          AsyncData(:final value) => _buildDashboard(context, value!, user),
-        },
-      ),
+          ),
+          const SizedBox(width: 6),
+        ],
+        _HeaderIconButton(
+          icon: Icons.refresh_rounded,
+          tooltip: 'Muat ulang',
+          onPressed: _refresh,
+        ),
+        const SizedBox(width: 6),
+        _HeaderIconButton(
+          icon: Icons.logout_rounded,
+          tooltip: 'Keluar',
+          onPressed: _confirmLogout,
+        ),
+      ],
     );
   }
 
@@ -178,236 +363,648 @@ class _MitraHomeScreenState extends ConsumerState<MitraHomeScreen> {
         profile.availabilities.where((slot) => slot.isActive).length;
     final radiusKm = (profile.serviceRadiusM / 1000).round();
     final location = profile.location;
+    final displayTitle = profile.businessName?.isNotEmpty == true
+        ? profile.businessName!
+        : (user?.name ?? 'Mitra Solusi Rumah Ku');
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.xl,
+      ),
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            profile.businessName?.isNotEmpty == true
-                                ? profile.businessName!
-                                : (user?.name ?? 'Mitra Solusi Rumah Ku'),
-                            style: textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.ink,
-                            ),
-                          ),
-                          if (user != null) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              '${user.name} • ${user.phone}',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: AppColors.inkMuted,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    buildVerificationBadge(profile.verificationStatus),
-                  ],
-                ),
-                if (profile.bio?.isNotEmpty == true) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    profile.bio!,
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: AppColors.inkMuted,
-                    ),
-                  ),
-                ],
-                if (profile.verificationNotes?.isNotEmpty == true) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppColors.orangeSoft,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      'Catatan admin: ${profile.verificationNotes!}',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: AppColors.orangeDark,
-                      ),
-                    ),
-                  ),
-                ],
-                if (!profile.isVerified) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppColors.sageSoft,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      'Status Online aktif setelah profil diverifikasi admin. Sambil menunggu, lengkapi keahlian, jadwal, dan lokasi Anda.',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: AppColors.sageDark,
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.sm),
-                OutlinedButton.icon(
-                  onPressed: () => _openEditProfile(profile),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: const Text('Edit Profil & Radius'),
-                ),
-              ],
-            ),
+        SrkFadeSlideIn(
+          child: _buildTopBar(context, profile, user),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        SrkFadeSlideIn(
+          delay: const Duration(milliseconds: 50),
+          child: _MitraHeroCard(
+            initials: _initialsFrom(displayTitle),
+            title: displayTitle,
+            subtitle: user != null
+                ? '${user.name} \u2022 ${user.phone}'
+                : 'Wilayah ${profile.regionCode}',
+            regionCode: profile.regionCode,
+            bio: profile.bio,
+            verificationStatus: profile.verificationStatus,
+            onViewOffers: () => context.go('/offers'),
+            onEditProfile: () => _openEditProfile(profile),
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
-        Row(
-          children: [
-            Expanded(
-              child: _MetricTile(
-                label: 'Rating',
-                value: profile.ratingAvg != null
-                    ? profile.ratingAvg!.toStringAsFixed(1)
-                    : '-',
-              ),
+        if (profile.verificationNotes?.isNotEmpty == true) ...[
+          const SizedBox(height: AppSpacing.md),
+          SrkFadeSlideIn(
+            delay: const Duration(milliseconds: 90),
+            child: _NoticeBanner(
+              backgroundColor: AppColors.orangeSoft,
+              borderColor: AppColors.warmOrange.withValues(alpha: 0.45),
+              icon: Icons.info_outline_rounded,
+              iconColor: AppColors.orange,
+              textColor: AppColors.orangeDark,
+              message: 'Catatan admin: ${profile.verificationNotes!}',
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: _MetricTile(
-                label: 'Selesai',
-                value: '${profile.completedJobsCount}',
-              ),
+          ),
+        ],
+        if (!profile.isVerified) ...[
+          const SizedBox(height: AppSpacing.md),
+          SrkFadeSlideIn(
+            delay: const Duration(milliseconds: 110),
+            child: _NoticeBanner(
+              backgroundColor: AppColors.sageSoft,
+              borderColor: AppColors.softSage.withValues(alpha: 0.35),
+              icon: Icons.verified_user_outlined,
+              iconColor: AppColors.sage,
+              textColor: AppColors.sageDark,
+              message:
+                  'Status Online aktif setelah profil diverifikasi admin. Sambil menunggu, lengkapi keahlian, jadwal, dan lokasi Anda.',
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: _MetricTile(
-                label: 'Radius',
-                value: '$radiusKm km',
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-        const MitraSectionHeader(title: 'Status Operasional'),
-        const SizedBox(height: AppSpacing.sm),
-        Card(
+          ),
+        ],
+        const SizedBox(height: AppSpacing.lg),
+        SrkFadeSlideIn(
+          delay: const Duration(milliseconds: 130),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SwitchListTile(
-                value: profile.isOnline,
-                onChanged:
-                    (!_updating && (profile.isVerified || profile.isOnline))
-                        ? (val) => _updateToggle(isOnline: val)
-                        : null,
-                title: const Text('Status Online'),
-                subtitle: Text(
-                  profile.isVerified
-                      ? (profile.isOnline
-                          ? 'Menerima penawaran di area ${profile.regionCode}'
-                          : 'Sedang tidak menerima penawaran baru')
-                      : 'Tersedia setelah profil terverifikasi',
-                ),
+              const MitraSectionHeader(
+                title: 'Ringkasan',
+                subtitle: 'Data profil terverifikasi dari akun Anda.',
               ),
-              const Divider(),
-              SwitchListTile(
-                value: profile.acceptsSos,
-                onChanged:
-                    _updating ? null : (val) => _updateToggle(acceptsSos: val),
-                title: const Text('Terima Panggilan SOS'),
-                subtitle: const Text(
-                  'Prioritas untuk permintaan darurat rumah di Makassar',
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        const MitraSectionHeader(title: 'Lokasi Kerja'),
-        const SizedBox(height: AppSpacing.sm),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (location != null) ...[
-                  Text(
-                    '${location.latitude.toStringAsFixed(6)}, ${location.longitude.toStringAsFixed(6)}',
-                    style: textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.ink,
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: _MetricTile(
+                      label: 'Rating',
+                      value: profile.ratingAvg != null
+                          ? profile.ratingAvg!.toStringAsFixed(1)
+                          : '\u2014',
+                      accentIcon: profile.ratingAvg != null
+                          ? const Icon(
+                              Icons.star_rounded,
+                              size: 16,
+                              color: AppColors.warmOrange,
+                            )
+                          : null,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Diperbarui: ${formatWitaDateTime(location.recordedAt)}'
-                    '${location.accuracyM != null ? ' • Akurasi ±${location.accuracyM!.round()} m' : ''}',
-                    style: textTheme.bodySmall?.copyWith(
-                      color: AppColors.inkMuted,
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: _MetricTile(
+                      label: 'Selesai',
+                      value: '${profile.completedJobsCount}',
                     ),
                   ),
-                ] else
-                  Text(
-                    'Lokasi kerja belum diatur. Perbarui koordinat agar jarak penawaran dapat dihitung.',
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: AppColors.inkMuted,
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: _MetricTile(
+                      label: 'Jangkauan',
+                      value: '$radiusKm km',
                     ),
                   ),
-                const SizedBox(height: AppSpacing.sm),
-                OutlinedButton.icon(
-                  onPressed: () => _openUpdateLocation(location),
-                  icon: const Icon(Icons.my_location_outlined, size: 18),
-                  label: const Text('Perbarui Lokasi'),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        const MitraSectionHeader(title: 'Pengaturan Layanan'),
-        const SizedBox(height: AppSpacing.sm),
-        Card(
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(
-                  Icons.handyman_outlined,
-                  color: AppColors.sage,
-                ),
-                title: const Text('Keahlian Layanan'),
-                subtitle: Text('${profile.skills.length} layanan aktif'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push('/skills'),
-              ),
-              const Divider(),
-              ListTile(
-                leading: const Icon(
-                  Icons.calendar_month_outlined,
-                  color: AppColors.sage,
-                ),
-                title: const Text('Jadwal Ketersediaan'),
-                subtitle: Text('$activeSlotsCount slot aktif'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push('/availability'),
+                ],
               ),
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
+        SrkFadeSlideIn(
+          delay: const Duration(milliseconds: 180),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const MitraSectionHeader(title: 'Status Operasional'),
+              const SizedBox(height: AppSpacing.sm),
+              SrkHairlineCard(
+                padding: EdgeInsets.zero,
+                borderColor: AppColors.border,
+                radius: 20,
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      secondary: SrkLiveDot(
+                        active: profile.isOnline,
+                        activeColor: AppColors.sage,
+                        inactiveColor: const Color(0xFF8C9B94),
+                        size: 8,
+                      ),
+                      value: profile.isOnline,
+                      onChanged: (!_updating &&
+                              (profile.isVerified || profile.isOnline))
+                          ? (val) => _updateToggle(isOnline: val)
+                          : null,
+                      title: const Text(
+                        'Status Online',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      subtitle: Text(
+                        profile.isVerified
+                            ? (profile.isOnline
+                                ? 'Menerima penawaran di area ${profile.regionCode}'
+                                : 'Sedang tidak menerima penawaran baru')
+                            : 'Tersedia setelah profil terverifikasi',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.inkMuted,
+                        ),
+                      ),
+                    ),
+                    const Divider(indent: 16, endIndent: 16),
+                    SwitchListTile(
+                      secondary: SrkLiveDot(
+                        active: profile.acceptsSos,
+                        activeColor: AppColors.warmOrange,
+                        inactiveColor: const Color(0xFF8C9B94),
+                        size: 8,
+                      ),
+                      value: profile.acceptsSos,
+                      onChanged: _updating
+                          ? null
+                          : (val) => _updateToggle(acceptsSos: val),
+                      title: const Text(
+                        'Terima Panggilan SOS',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Permintaan darurat rumah di area layanan',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.inkMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        SrkFadeSlideIn(
+          delay: const Duration(milliseconds: 220),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const MitraSectionHeader(
+                title: 'Akses Cepat',
+                subtitle: 'Kelola permintaan dan kesiapan layanan.',
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: _QuickActionTile(
+                      icon: Icons.notifications_active_outlined,
+                      title: 'Penawaran',
+                      subtitle: 'Cek permintaan masuk',
+                      accentColor: AppColors.warmOrange,
+                      accentBg: AppColors.orangeSoft,
+                      onTap: () => context.go('/offers'),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: _QuickActionTile(
+                      icon: Icons.work_outline_rounded,
+                      title: 'Pekerjaan',
+                      subtitle: 'Pantau tugas aktif',
+                      accentColor: AppColors.sage,
+                      accentBg: AppColors.sageSoft,
+                      onTap: () => context.go('/bookings'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: _QuickActionTile(
+                      icon: Icons.handyman_outlined,
+                      title: 'Keahlian',
+                      subtitle: '${profile.skills.length} layanan aktif',
+                      accentColor: AppColors.sage,
+                      accentBg: AppColors.sageSoft,
+                      onTap: () => context.push('/skills'),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: _QuickActionTile(
+                      icon: Icons.calendar_month_outlined,
+                      title: 'Jadwal',
+                      subtitle: '$activeSlotsCount slot aktif',
+                      accentColor: AppColors.sage,
+                      accentBg: AppColors.sageSoft,
+                      onTap: () => context.push('/availability'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        SrkFadeSlideIn(
+          delay: const Duration(milliseconds: 260),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const MitraSectionHeader(title: 'Lokasi Kerja'),
+              const SizedBox(height: AppSpacing.sm),
+              SrkHairlineCard(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                borderColor: AppColors.border,
+                radius: 20,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: SizedBox(
+                        height: 60,
+                        width: double.infinity,
+                        child: CustomPaint(
+                          painter: _LocationMotifPainter(
+                            hasLocation: location != null,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (location != null) ...[
+                      Text(
+                        '${location.latitude.toStringAsFixed(6)}, ${location.longitude.toStringAsFixed(6)}',
+                        style: textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Diperbarui: ${formatWitaDateTime(location.recordedAt)}'
+                        '${location.accuracyM != null ? ' \u2022 Akurasi \u00B1${location.accuracyM!.round()} m' : ''}',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.inkMuted,
+                        ),
+                      ),
+                    ] else
+                      Text(
+                        'Lokasi kerja belum diatur. Perbarui koordinat agar jarak penawaran dapat dihitung akurat.',
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: AppColors.inkMuted,
+                        ),
+                      ),
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      onPressed: () => _openUpdateLocation(location),
+                      icon: const Icon(Icons.my_location_outlined, size: 18),
+                      label: const Text('Perbarui Lokasi'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
+    );
+  }
+}
+
+class _HeaderIconButton extends StatelessWidget {
+  const _HeaderIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: SrkPressScale(
+        child: Material(
+          color: AppColors.white.withValues(alpha: 0.92),
+          shape: const CircleBorder(
+            side: BorderSide(color: AppColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(icon, size: 20, color: AppColors.ink),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MitraHeroCard extends StatelessWidget {
+  const _MitraHeroCard({
+    required this.initials,
+    required this.title,
+    required this.subtitle,
+    required this.regionCode,
+    required this.verificationStatus,
+    required this.onViewOffers,
+    required this.onEditProfile,
+    this.bio,
+  });
+
+  final String initials;
+  final String title;
+  final String subtitle;
+  final String regionCode;
+  final String? bio;
+  final String verificationStatus;
+  final VoidCallback onViewOffers;
+  final VoidCallback onEditProfile;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.sage,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(painter: _HeroMotifPainter()),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    SrkMonogramBadge(
+                      code: initials,
+                      size: 46,
+                      backgroundColor: Colors.white.withValues(alpha: 0.16),
+                      foregroundColor: AppColors.white,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          buildVerificationBadge(verificationStatus),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              regionCode,
+                              style: const TextStyle(
+                                color: AppColors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  title,
+                  style: textTheme.titleLarge?.copyWith(
+                    color: AppColors.white,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.84),
+                  ),
+                ),
+                if (bio?.isNotEmpty == true) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    bio!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: Colors.white.withValues(alpha: 0.78),
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    SrkPressScale(
+                      child: FilledButton(
+                        onPressed: onViewOffers,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.warmOrange,
+                          foregroundColor: AppColors.ink,
+                          minimumSize: const Size(0, 44),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 10,
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        child: const Text('Lihat Penawaran'),
+                      ),
+                    ),
+                    SrkPressScale(
+                      child: OutlinedButton(
+                        onPressed: onEditProfile,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.white,
+                          backgroundColor: Colors.white.withValues(alpha: 0.08),
+                          side: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.34),
+                          ),
+                          minimumSize: const Size(0, 44),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 10,
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        child: const Text('Edit Profil'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroMotifPainter extends CustomPainter {
+  const _HeroMotifPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fillPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.06)
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(
+      Offset(size.width * 0.94, size.height * 0.32),
+      size.shortestSide * 0.48,
+      fillPaint,
+    );
+
+    final ringPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.09)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    canvas.drawCircle(
+      Offset(size.width * 0.94, size.height * 0.32),
+      size.shortestSide * 0.66,
+      ringPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _LocationMotifPainter extends CustomPainter {
+  const _LocationMotifPainter({required this.hasLocation});
+
+  final bool hasLocation;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = AppColors.sageSoft,
+    );
+
+    final curvePaint = Paint()
+      ..color = AppColors.softSage.withValues(alpha: hasLocation ? 0.72 : 0.32)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round;
+
+    final start = Offset(size.width * 0.12, size.height * 0.68);
+    final end = Offset(size.width * 0.88, size.height * 0.36);
+
+    final path = Path()
+      ..moveTo(start.dx, start.dy)
+      ..cubicTo(
+        size.width * 0.38,
+        size.height * 0.24,
+        size.width * 0.62,
+        size.height * 0.86,
+        end.dx,
+        end.dy,
+      );
+    canvas.drawPath(path, curvePaint);
+
+    canvas.drawCircle(
+      start,
+      6.5,
+      Paint()..color = AppColors.warmOrange,
+    );
+    canvas.drawCircle(
+      end,
+      7.0,
+      Paint()..color = hasLocation ? AppColors.sage : AppColors.inkMuted,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _LocationMotifPainter oldDelegate) =>
+      oldDelegate.hasLocation != hasLocation;
+}
+
+class _NoticeBanner extends StatelessWidget {
+  const _NoticeBanner({
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.icon,
+    required this.iconColor,
+    required this.textColor,
+    required this.message,
+  });
+
+  final Color backgroundColor;
+  final Color borderColor;
+  final IconData icon;
+  final Color iconColor;
+  final Color textColor;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: iconColor),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: textColor,
+                    height: 1.4,
+                  ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -416,34 +1013,111 @@ class _MetricTile extends StatelessWidget {
   const _MetricTile({
     required this.label,
     required this.value,
+    this.accentIcon,
   });
 
   final String label;
   final String value;
+  final Widget? accentIcon;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
-                  ),
+    return SrkHairlineCard(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      color: AppColors.white.withValues(alpha: 0.96),
+      borderColor: AppColors.border,
+      radius: 18,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
+                        letterSpacing: -0.2,
+                      ),
+                ),
+              ),
+              if (accentIcon != null) ...[
+                const SizedBox(width: 4),
+                accentIcon!,
+              ],
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.inkMuted,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickActionTile extends StatelessWidget {
+  const _QuickActionTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.accentColor,
+    required this.accentBg,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color accentColor;
+  final Color accentBg;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SrkHairlineCard(
+      padding: const EdgeInsets.all(14),
+      color: AppColors.white.withValues(alpha: 0.96),
+      borderColor: AppColors.border,
+      radius: 18,
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: accentBg,
+              borderRadius: BorderRadius.circular(12),
             ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.inkMuted,
-                  ),
-            ),
-          ],
-        ),
+            child: Icon(icon, size: 20, color: accentColor),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.inkMuted,
+                ),
+          ),
+        ],
       ),
     );
   }
@@ -502,104 +1176,102 @@ class _MitraOnboardingViewState extends ConsumerState<_MitraOnboardingView> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SrkFadeSlideIn(
+      child: SrkHairlineCard(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        borderColor: AppColors.border,
+        radius: 24,
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Lengkapi Profil Mitra',
+                style: textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Halo ${widget.user?.name ?? 'Mitra'}. Daftar profil teknisi untuk wilayah Makassar (ID-SN-MKS) sebelum menerima penawaran.',
+                style: textTheme.bodyMedium?.copyWith(
+                  color: AppColors.inkMuted,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextFormField(
+                controller: _businessCtrl,
+                maxLength: 120,
+                decoration: const InputDecoration(
+                  labelText: 'Nama Usaha / Bengkel (Opsional)',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _bioCtrl,
+                maxLength: 1000,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Ringkasan Pengalaman (Opsional)',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  const Text(
+                    'Radius Layanan',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   Text(
-                    'Lengkapi Profil Mitra',
-                    style: textTheme.titleLarge?.copyWith(
+                    '${_radiusKm.round()} km',
+                    style: const TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: AppColors.ink,
+                      color: AppColors.sageDark,
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Halo ${widget.user?.name ?? 'Mitra'}. Daftar profil teknisi untuk wilayah Makassar (ID-SN-MKS) sebelum menerima penawaran.',
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: AppColors.inkMuted,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextFormField(
-                    controller: _businessCtrl,
-                    maxLength: 120,
-                    decoration: const InputDecoration(
-                      labelText: 'Nama Usaha / Bengkel (Opsional)',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _bioCtrl,
-                    maxLength: 1000,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Ringkasan Pengalaman (Opsional)',
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Radius Layanan'),
-                      Text(
-                        '${_radiusKm.round()} km',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.sageDark,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Slider(
-                    value: _radiusKm,
-                    min: 1,
-                    max: 50,
-                    divisions: 49,
-                    label: '${_radiusKm.round()} km',
-                    onChanged: _submitting
-                        ? null
-                        : (v) => setState(() => _radiusKm = v),
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _acceptsSos,
-                    onChanged: _submitting
-                        ? null
-                        : (v) => setState(() => _acceptsSos = v),
-                    title: const Text('Terima Panggilan SOS'),
-                    subtitle: const Text(
-                      'Siaga untuk permintaan darurat rumah',
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  FilledButton(
-                    onPressed: _submitting ? null : _submit,
-                    child: _submitting
-                        ? const SizedBox(
-                            height: 18,
-                            width: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.white,
-                            ),
-                          )
-                        : const Text('Daftar Profil Mitra'),
                   ),
                 ],
               ),
-            ),
+              Slider(
+                value: _radiusKm,
+                min: 1,
+                max: 50,
+                divisions: 49,
+                label: '${_radiusKm.round()} km',
+                onChanged: _submitting
+                    ? null
+                    : (v) => setState(() => _radiusKm = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _acceptsSos,
+                onChanged: _submitting
+                    ? null
+                    : (v) => setState(() => _acceptsSos = v),
+                title: const Text('Terima Panggilan SOS'),
+                subtitle: const Text('Siaga untuk permintaan darurat rumah'),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              FilledButton(
+                onPressed: _submitting ? null : _submit,
+                child: _submitting
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.white,
+                        ),
+                      )
+                    : const Text('Daftar Profil Mitra'),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -671,7 +1343,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           20,
-          20,
+          8,
           20,
           MediaQuery.viewInsetsOf(context).bottom + 20,
         ),
@@ -686,6 +1358,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
                   'Edit Profil & Radius',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
                       ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -710,7 +1383,10 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Radius Layanan'),
+                    const Text(
+                      'Radius Layanan',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     Text(
                       '${_radiusKm.round()} km',
                       style: const TextStyle(
@@ -845,7 +1521,7 @@ class _LocationUpdateSheetState extends ConsumerState<_LocationUpdateSheet> {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           20,
-          20,
+          8,
           20,
           MediaQuery.viewInsetsOf(context).bottom + 20,
         ),
@@ -860,6 +1536,7 @@ class _LocationUpdateSheetState extends ConsumerState<_LocationUpdateSheet> {
                   'Perbarui Lokasi Kerja',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
                       ),
                 ),
                 const SizedBox(height: AppSpacing.xs),

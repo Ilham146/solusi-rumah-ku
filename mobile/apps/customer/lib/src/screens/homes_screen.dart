@@ -1,4 +1,11 @@
 import 'package:core/core.dart';
+import 'package:design_system/design_system.dart'
+    show
+        SrkAmbientBackdrop,
+        SrkFadeSlideIn,
+        SrkHairlineCard,
+        SrkMonogramBadge,
+        SrkPressScale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,6 +64,9 @@ class HomesScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Hapus Rumah'),
         content: Text('Yakin ingin menghapus "${home.name}"?'),
         actions: [
@@ -65,6 +75,11 @@ class HomesScreen extends ConsumerWidget {
             child: const Text('Batal'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: AppColors.white,
+              minimumSize: const Size(0, 44),
+            ),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Hapus'),
           ),
@@ -112,65 +127,123 @@ class HomesScreen extends ConsumerWidget {
     final activeHome = ref.watch(activeHomeProvider);
     final textTheme = Theme.of(context).textTheme;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Rumahku'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Keluar',
-            onPressed: () => _logout(context, ref),
+    return SrkAmbientBackdrop(
+      baseColor: AppColors.canvas,
+      paleSageColor: AppColors.sageSoft,
+      softSageColor: AppColors.softSage,
+      forestColor: AppColors.sage,
+      warmOrangeColor: AppColors.warmOrange,
+      showBlueprintLines: true,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          title: const Text(
+            'Rumahku',
+            style: TextStyle(fontWeight: FontWeight.w700),
           ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.sage,
-        foregroundColor: AppColors.white,
-        onPressed: () => _showAddHomeDialog(context, ref),
-        icon: const Icon(Icons.add_home_outlined),
-        label: const Text('Tambah Rumah'),
-      ),
-            body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(homesProvider);
-          try {
-            await ref.read(homesProvider.future);
-          } catch (_) {
-            // Error ditampilkan lewat state homesAsync.error di dalam ListView.
-          }
-        },
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-            96,
-          ),
-          children: [
-            Text(
-              'Daftar Properti',
-              style: textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: AppColors.ink,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Ketuk rumah untuk menjadikannya lokasi aktif di Beranda.',
-              style: textTheme.bodySmall?.copyWith(color: AppColors.inkMuted),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            homesAsync.when(
-              loading: () => const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(AppSpacing.xl),
-                  child: Center(child: CircularProgressIndicator()),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.sm),
+              child: Tooltip(
+                message: 'Keluar',
+                child: SrkPressScale(
+                  child: Material(
+                    color: AppColors.white.withValues(alpha: 0.92),
+                    shape: const CircleBorder(
+                      side: BorderSide(color: AppColors.border),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => _logout(context, ref),
+                      child: const SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Icon(
+                          Icons.logout_rounded,
+                          size: 19,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              error: (err, _) => Card(
-                child: Padding(
+            ),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          backgroundColor: AppColors.sage,
+          foregroundColor: AppColors.white,
+          elevation: 2,
+          shape: const StadiumBorder(),
+          onPressed: () => _showAddHomeDialog(context, ref),
+          icon: const Icon(Icons.add_home_outlined),
+          label: const Text(
+            'Tambah Rumah',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        body: RefreshIndicator(
+          color: AppColors.sage,
+          backgroundColor: AppColors.white,
+          onRefresh: () async {
+            ref.invalidate(homesProvider);
+            try {
+              await ref.read(homesProvider.future);
+            } catch (_) {
+              // Error ditampilkan lewat state homesAsync.error di dalam ListView.
+            }
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.xs,
+              AppSpacing.md,
+              96,
+            ),
+            children: [
+              SrkFadeSlideIn(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Daftar Properti',
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Ketuk rumah untuk menjadikannya lokasi aktif di Beranda.',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.inkMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm + 2),
+              homesAsync.when(
+                loading: () => SrkHairlineCard(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  color: AppColors.white.withValues(alpha: 0.96),
+                  borderColor: AppColors.border,
+                  radius: 20,
+                  child: const Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.sage,
+                      strokeWidth: 2.5,
+                    ),
+                  ),
+                ),
+                error: (err, _) => SrkHairlineCard(
                   padding: const EdgeInsets.all(AppSpacing.md),
+                  color: AppColors.white.withValues(alpha: 0.96),
+                  borderColor: AppColors.danger.withValues(alpha: 0.35),
+                  radius: 20,
                   child: Column(
                     children: [
                       Text(
@@ -188,20 +261,29 @@ class HomesScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-              ),
-              data: (homes) {
-                if (homes.isEmpty) {
-                  return Card(
-                    child: Padding(
+                data: (homes) {
+                  if (homes.isEmpty) {
+                    return SrkHairlineCard(
                       padding: const EdgeInsets.all(AppSpacing.lg),
+                      color: AppColors.white.withValues(alpha: 0.96),
+                      borderColor: AppColors.border,
+                      radius: 20,
                       child: Column(
                         children: [
-                          const Icon(
-                            Icons.home_work_outlined,
-                            size: 32,
-                            color: AppColors.sage,
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: const BoxDecoration(
+                              color: AppColors.sageSoft,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.home_work_outlined,
+                              size: 26,
+                              color: AppColors.sage,
+                            ),
                           ),
-                          const SizedBox(height: AppSpacing.sm),
+                          const SizedBox(height: AppSpacing.sm + 2),
                           Text(
                             'Belum ada rumah terdaftar.',
                             style: textTheme.titleSmall?.copyWith(
@@ -219,64 +301,96 @@ class HomesScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
-                    ),
-                  );
-                }
+                    );
+                  }
 
-                return Column(
-                  children: [
-                    for (final home in homes) ...[
-                      _HomeCard(
-                        home: home,
-                        isActive: activeHome?.publicId == home.publicId,
-                        onSelect: () => ref
-                            .read(activeHomeIdProvider.notifier)
-                            .select(home.publicId),
-                        onDelete: () => _deleteHome(context, ref, home),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
+                  return Column(
+                    children: [
+                      for (var i = 0; i < homes.length; i++) ...[
+                        SrkFadeSlideIn(
+                          delay: Duration(
+                            milliseconds: (i.clamp(0, 6)) * 32,
+                          ),
+                          child: _HomeCard(
+                            home: homes[i],
+                            isActive: activeHome?.publicId == homes[i].publicId,
+                            onSelect: () => ref
+                                .read(activeHomeIdProvider.notifier)
+                                .select(homes[i].publicId),
+                            onDelete: () =>
+                                _deleteHome(context, ref, homes[i]),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm + 2),
+                      ],
                     ],
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              'Fitur Rumah Tangga',
-              style: textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: AppColors.ink,
+                  );
+                },
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            const _UpcomingModuleTile(
-              icon: Icons.calendar_month_outlined,
-              title: 'Kalender Perawatan & Tagihan',
-              phaseLabel: 'Phase 3 · WITA',
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            const _UpcomingModuleTile(
-              icon: Icons.shopping_cart_outlined,
-              title: 'Daftar Belanja Keluarga',
-              phaseLabel: 'Phase 3',
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            const _UpcomingModuleTile(
-              icon: Icons.group_outlined,
-              title: 'Anggota Keluarga & Undangan',
-              phaseLabel: 'Phase 3',
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            const _UpcomingModuleTile(
-              icon: Icons.folder_shared_outlined,
-              title: 'Brankas Digital Privat',
-              phaseLabel: 'Phase 5',
-            ),
-          ],
+              const SizedBox(height: AppSpacing.lg),
+              SrkFadeSlideIn(
+                delay: const Duration(milliseconds: 120),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Fitur Rumah Tangga',
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    const _UpcomingModuleTile(
+                      icon: Icons.calendar_month_outlined,
+                      title: 'Kalender Perawatan & Tagihan',
+                      phaseLabel: 'Phase 3 \u00b7 WITA',
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    const _UpcomingModuleTile(
+                      icon: Icons.shopping_cart_outlined,
+                      title: 'Daftar Belanja Keluarga',
+                      phaseLabel: 'Phase 3',
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    const _UpcomingModuleTile(
+                      icon: Icons.group_outlined,
+                      title: 'Anggota Keluarga & Undangan',
+                      phaseLabel: 'Phase 3',
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    const _UpcomingModuleTile(
+                      icon: Icons.folder_shared_outlined,
+                      title: 'Brankas Digital Privat',
+                      phaseLabel: 'Phase 5',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+String _homeMonogram(String name) {
+  final cleaned = name.replaceAll(RegExp(r'[^a-zA-Z0-9\s-]'), '').trim();
+  final parts = cleaned
+      .split(RegExp(r'[\s-]+'))
+      .where((s) => s.isNotEmpty)
+      .toList();
+  if (parts.length >= 2) {
+    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+  }
+  if (parts.isNotEmpty && parts.first.length >= 2) {
+    return parts.first.substring(0, 2).toUpperCase();
+  }
+  if (parts.isNotEmpty && parts.first.isNotEmpty) {
+    return parts.first[0].toUpperCase();
+  }
+  return 'RM';
 }
 
 class _HomeCard extends StatelessWidget {
@@ -302,62 +416,81 @@ class _HomeCard extends StatelessWidget {
           );
     final textTheme = Theme.of(context).textTheme;
 
-    return Card(
-      color: isActive ? AppColors.sageSoft : AppColors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: isActive ? AppColors.sage : AppColors.border,
-          width: isActive ? 1.5 : 1,
-        ),
-      ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.xs,
-        ),
-        onTap: onSelect,
-        leading: Icon(
-          isActive ? Icons.check_circle_rounded : Icons.home_outlined,
-          color: isActive ? AppColors.sageDark : AppColors.sage,
-        ),
-        title: Row(
-          children: [
-            Expanded(
-              child: Text(
-                home.name,
-                style: textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: isActive ? AppColors.sageDark : AppColors.ink,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (isActive) ...[
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                'Aktif',
-                style: textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.sageDark,
-                ),
-              ),
-            ],
-          ],
-        ),
-        subtitle: Text(
-          primaryAddress?.streetAddress ?? home.regionCode,
-          style: textTheme.bodySmall?.copyWith(
-            color: isActive ? AppColors.sageDark : AppColors.inkMuted,
+    return SrkHairlineCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      color: isActive
+          ? AppColors.sageSoft
+          : AppColors.white.withValues(alpha: 0.96),
+      borderColor: isActive ? AppColors.sage : AppColors.border,
+      radius: 20,
+      onTap: onSelect,
+      child: Row(
+        children: [
+          SrkMonogramBadge(
+            code: _homeMonogram(home.name),
+            size: 42,
+            backgroundColor: isActive ? AppColors.sage : AppColors.sageSoft,
+            foregroundColor: isActive ? AppColors.white : AppColors.sageDark,
           ),
-        ),
-        trailing: IconButton(
-          icon: const Icon(Icons.delete_outline),
-          color: AppColors.inkMuted,
-          tooltip: 'Hapus rumah',
-          onPressed: onDelete,
-        ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        home.name,
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: isActive ? AppColors.sageDark : AppColors.ink,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (isActive) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.sage,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'Aktif',
+                          style: textTheme.labelSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  primaryAddress?.streetAddress ?? home.regionCode,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: isActive ? AppColors.sageDark : AppColors.inkMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline_rounded),
+            color: AppColors.inkMuted,
+            tooltip: 'Hapus rumah',
+            onPressed: onDelete,
+          ),
+        ],
       ),
     );
   }
@@ -378,34 +511,49 @@ class _UpcomingModuleTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
-    return Card(
-      child: ListTile(
-        leading: Icon(icon, color: AppColors.sage),
-        title: Text(
-          title,
-          style: textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: AppColors.ink,
+    return SrkHairlineCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      color: AppColors.white.withValues(alpha: 0.96),
+      borderColor: AppColors.border,
+      radius: 18,
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.sageSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: AppColors.sage, size: 20),
           ),
-        ),
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.xs,
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.canvas,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Text(
-            phaseLabel,
-            style: textTheme.labelSmall?.copyWith(
-              color: AppColors.inkMuted,
-              fontWeight: FontWeight.w600,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              title,
+              style: textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: AppColors.ink,
+              ),
             ),
           ),
-        ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.canvas,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Text(
+              phaseLabel,
+              style: textTheme.labelSmall?.copyWith(
+                color: AppColors.inkMuted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -444,6 +592,9 @@ class _AddHomeDialogState extends State<_AddHomeDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      backgroundColor: AppColors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: const Text('Tambah Rumah'),
       content: Form(
         key: _formKey,
@@ -470,6 +621,9 @@ class _AddHomeDialogState extends State<_AddHomeDialog> {
           child: const Text('Batal'),
         ),
         FilledButton(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, 44),
+          ),
           onPressed: _submit,
           child: const Text('Simpan'),
         ),

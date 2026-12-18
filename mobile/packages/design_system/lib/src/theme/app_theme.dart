@@ -10,9 +10,9 @@ abstract final class AppTheme {
       primary: AppColors.deepForest,
       onPrimary: AppColors.pureWhite,
       primaryContainer: AppColors.softSage,
-      onPrimaryContainer: AppColors.deepForest,
+      onPrimaryContainer: AppColors.deepForestDark,
       secondary: AppColors.primarySage,
-      onSecondary: AppColors.ink,
+      onSecondary: AppColors.pureWhite,
       tertiary: AppColors.warmOrange,
       onTertiary: AppColors.ink,
       surface: AppColors.pureWhite,
@@ -45,21 +45,24 @@ abstract final class AppTheme {
           backgroundColor: AppColors.deepForest,
           foregroundColor: AppColors.pureWhite,
           minimumSize: const Size.fromHeight(AppSpacing.minTouchTarget),
+          elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderRadius: BorderRadius.circular(999),
           ),
           textStyle: textTheme.labelLarge,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.deepForest,
+          foregroundColor: AppColors.deepForestDark,
           side: const BorderSide(color: AppColors.border),
           minimumSize: const Size.fromHeight(AppSpacing.minTouchTarget),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderRadius: BorderRadius.circular(999),
           ),
-          textStyle: textTheme.labelLarge?.copyWith(color: AppColors.deepForest),
+          textStyle: textTheme.labelLarge?.copyWith(
+            color: AppColors.deepForestDark,
+          ),
         ),
       ),
       inputDecorationTheme: InputDecorationThemeData(
@@ -90,20 +93,25 @@ abstract final class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.pureWhite,
         indicatorColor: AppColors.softSage,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        height: 68,
+        height: 70,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final isSelected = states.contains(WidgetState.selected);
           return textTheme.labelSmall?.copyWith(
-            color: isSelected ? AppColors.deepForest : AppColors.mutedTextAccessible,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+            color: isSelected
+                ? AppColors.deepForest
+                : AppColors.mutedTextAccessible,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final isSelected = states.contains(WidgetState.selected);
           return IconThemeData(
-            color: isSelected ? AppColors.deepForest : AppColors.mutedText,
-            size: 24,
+            color: isSelected
+                ? AppColors.deepForest
+                : AppColors.mutedTextAccessible,
+            size: 22,
           );
         }),
       ),

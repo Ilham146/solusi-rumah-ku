@@ -5,7 +5,8 @@ import 'package:mitra/main.dart';
 void main() {
   testWidgets('MitraApp menampilkan layar autentikasi awal', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: MitraApp()));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 450));
 
     expect(find.text('Solusi Rumah Ku Mitra'), findsOneWidget);
     expect(find.text('Portal Teknisi Makassar'), findsOneWidget);

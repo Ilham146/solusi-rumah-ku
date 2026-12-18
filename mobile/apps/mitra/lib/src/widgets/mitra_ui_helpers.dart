@@ -1,4 +1,6 @@
 import 'package:core/core.dart';
+import 'package:design_system/design_system.dart'
+    show SrkHairlineCard, SrkLiveDot;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
@@ -10,17 +12,19 @@ class MitraStatusBadge extends StatelessWidget {
     required this.backgroundColor,
     required this.foregroundColor,
     this.icon,
+    this.leading,
   });
 
   final String label;
   final Color backgroundColor;
   final Color foregroundColor;
   final IconData? icon;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(999),
@@ -28,9 +32,12 @@ class MitraStatusBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[
-            Icon(icon, size: 14, color: foregroundColor),
+          if (leading != null) ...[
+            leading!,
             const SizedBox(width: 4),
+          ] else if (icon != null) ...[
+            Icon(icon, size: 14, color: foregroundColor),
+            const SizedBox(width: 5),
           ],
           Text(
             label,
@@ -38,6 +45,7 @@ class MitraStatusBadge extends StatelessWidget {
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: foregroundColor,
+              height: 1.1,
             ),
           ),
         ],
@@ -52,7 +60,7 @@ Widget buildVerificationBadge(String status) {
         label: mitraVerificationLabel(status),
         backgroundColor: AppColors.sageSoft,
         foregroundColor: AppColors.sageDark,
-        icon: Icons.verified_outlined,
+        icon: Icons.check_rounded,
       ),
     'rejected' || 'suspended' => MitraStatusBadge(
         label: mitraVerificationLabel(status),
@@ -120,10 +128,14 @@ class EmergencyBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const MitraStatusBadge(
-      label: 'SOS',
+      label: 'SOS Darurat',
       backgroundColor: AppColors.dangerSoft,
       foregroundColor: AppColors.dangerDark,
-      icon: Icons.warning_amber_rounded,
+      leading: SrkLiveDot(
+        active: true,
+        activeColor: AppColors.danger,
+        size: 6,
+      ),
     );
   }
 }
@@ -132,23 +144,41 @@ class MitraSectionHeader extends StatelessWidget {
   const MitraSectionHeader({
     super.key,
     required this.title,
+    this.subtitle,
     this.trailing,
   });
 
   final String title;
+  final String? subtitle;
   final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.ink,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                      letterSpacing: -0.2,
+                    ),
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.inkMuted,
+                      ),
                 ),
+              ],
+            ],
           ),
         ),
         ?trailing,
@@ -175,39 +205,47 @@ class MitraEmptyStateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 36, color: AppColors.inkMuted),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
-                  ),
+    return SrkHairlineCard(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      borderColor: AppColors.border,
+      radius: 20,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: const BoxDecoration(
+              color: AppColors.sageSoft,
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.inkMuted,
-                  ),
+            child: Icon(icon, size: 26, color: AppColors.sage),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.inkMuted,
+                ),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            FilledButton(
+              onPressed: onAction,
+              child: Text(actionLabel!),
             ),
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: AppSpacing.md),
-              FilledButton(
-                onPressed: onAction,
-                child: Text(actionLabel!),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }
@@ -225,33 +263,41 @@ class MitraErrorRetryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
+    return SrkHairlineCard(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      borderColor: AppColors.border,
+      radius: 20,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: const BoxDecoration(
+              color: AppColors.dangerSoft,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
               Icons.error_outline,
               color: AppColors.danger,
-              size: 32,
+              size: 24,
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.ink,
-                  ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            OutlinedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Coba Lagi'),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.ink,
+                ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          OutlinedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text('Coba Lagi'),
+          ),
+        ],
       ),
     );
   }
@@ -280,6 +326,7 @@ void showMitraSnackBar(
       content: Text(message),
       backgroundColor: isError ? AppColors.danger : AppColors.sageDark,
       behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
   );
 }
