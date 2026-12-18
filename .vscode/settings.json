@@ -1,0 +1,18 @@
+{
+  "files.eol": "\n",
+  "editor.formatOnSave": false,
+  "dart.flutterSdkPaths": [],
+  "intelephense.environment.phpVersion": "8.4.0",
+  "intelephense.files.exclude": [
+    "**/mobile/**",
+    "**/datasets/**",
+    "**/services/**"
+  ],
+  "search.exclude": {
+    "**/vendor": true,
+    "**/node_modules": true,
+    "**/.dart_tool": true,
+    "**/build": true,
+    "**/datasets": true
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "SRK Customer App",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "${workspaceFolder}/mobile/apps/customer",
+      "program": "lib/main.dart"
+    },
+    {
+      "name": "SRK Mitra App",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "${workspaceFolder}/mobile/apps/mitra",
+      "program": "lib/main.dart"
+    }
+  ]
+}

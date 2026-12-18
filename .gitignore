@@ -1,0 +1,39 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+*.pem
+*.key
+firebase-service-account.json
+
+# WhatsApp Session & Local Data
+services/wa-gateway/session/
+services/wa-gateway/node_modules/
+
+# Dataset AI mentah (hanya README/manifests/scripts yang di-commit)
+datasets/*
+!datasets/README.md
+!datasets/manifests/
+!datasets/scripts/
+
+# Backend
+backend/vendor/
+backend/node_modules/
+backend/public/build/
+backend/public/hot
+backend/storage/*.key
+
+# Mobile / Dart Workspaces
+mobile/.dart_tool/
+mobile/build/
+mobile/**/.dart_tool/
+mobile/**/build/
+mobile/**/android/key.properties
+mobile/**/*.jks
+
+# OS & Editor noise
+.DS_Store
+Thumbs.db

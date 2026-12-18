@@ -1,0 +1,11 @@
+name: solusi_rumah_ku_workspace
+publish_to: none
+
+environment:
+  sdk: ">=3.14.0 <4.0.0"
+
+workspace:
+  - apps/customer
+  - apps/mitra
+  - packages/core
+  - packages/design_system
