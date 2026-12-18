@@ -35,4 +35,17 @@ return [
         ],
     ],
 
+    'otp' => [
+        'primary_channel' => env('OTP_PRIMARY_CHANNEL', 'whatsapp_webjs'),
+        'fallback_channel' => env('OTP_FALLBACK_CHANNEL', 'email'),
+        'ttl_minutes' => (int) env('OTP_TTL_MINUTES', 5),
+        'max_attempts' => (int) env('OTP_MAX_ATTEMPTS', 5),
+    ],
+
+    'wa_gateway' => [
+        'base_url' => rtrim((string) env('WA_GATEWAY_BASE_URL', 'http://wa-gateway:3001'), '/'),
+        'internal_token' => (string) env('WA_GATEWAY_INTERNAL_TOKEN', ''),
+        'timeout_seconds' => (int) env('WA_GATEWAY_TIMEOUT_SECONDS', 10),
+    ],
+
 ];
