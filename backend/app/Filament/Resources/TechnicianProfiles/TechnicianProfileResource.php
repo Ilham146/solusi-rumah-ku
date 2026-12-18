@@ -7,6 +7,7 @@ use App\Filament\Resources\TechnicianProfiles\Pages\EditTechnicianProfile;
 use App\Filament\Resources\TechnicianProfiles\Pages\ListTechnicianProfiles;
 use App\Filament\Resources\TechnicianProfiles\Schemas\TechnicianProfileForm;
 use App\Filament\Resources\TechnicianProfiles\Tables\TechnicianProfilesTable;
+use App\Filament\Resources\TechnicianProfiles\RelationManagers\DocumentsRelationManager;
 use App\Models\TechnicianProfile;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -44,7 +45,7 @@ class TechnicianProfileResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            DocumentsRelationManager::class,
         ];
     }
 

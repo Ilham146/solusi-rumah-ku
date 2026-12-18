@@ -609,6 +609,17 @@ class _MitraHomeScreenState extends ConsumerState<MitraHomeScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: AppSpacing.sm),
+              _QuickActionTile(
+                icon: Icons.verified_user_outlined,
+                title: 'Dokumen KYC',
+                subtitle: profile.verificationStatus == 'verified'
+                    ? 'Identitas sudah terverifikasi'
+                    : 'Unggah KTP, SKCK, atau sertifikat',
+                accentColor: AppColors.sage,
+                accentBg: AppColors.sageSoft,
+                onTap: () => context.push('/documents'),
+              ),
             ],
           ),
         ),

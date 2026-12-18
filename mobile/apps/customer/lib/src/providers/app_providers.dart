@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -188,4 +190,9 @@ final customerBookingEventsProvider = StreamProvider.autoDispose
   return ref
       .watch(reverbClientProvider)
       .subscribe(ReverbClient.bookingChannel(bookingPublicId));
+});
+
+final customerMediaBytesProvider = FutureProvider.autoDispose
+    .family<Uint8List, String>((ref, contentPath) async {
+  return ref.watch(bookingRepositoryProvider).fetchMediaBytes(contentPath);
 });

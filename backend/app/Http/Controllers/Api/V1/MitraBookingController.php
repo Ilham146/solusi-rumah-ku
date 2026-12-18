@@ -196,6 +196,15 @@ class MitraBookingController extends Controller
         }
 
         if ($includeHistory) {
+            $mediaService = app(\App\Modules\Media\Services\PrivateMediaService::class);
+            $photos = $booking->relationLoaded('photos')
+                ? $booking->photos
+                : $booking->photos()->with('uploader:id,name')->orderBy('id')->get();
+
+            $payload['photos'] = $photos
+                ->map(fn (\App\Models\BookingPhoto $photo): array => $mediaService->transformBookingPhoto($photo, $booking, 'mitra/bookings'))
+                ->values();
+
             $payload['status_histories'] = $booking->statusHistories
                 ->map(fn (BookingStatusHistory $h): array => [
                     'from_status' => $h->from_status,

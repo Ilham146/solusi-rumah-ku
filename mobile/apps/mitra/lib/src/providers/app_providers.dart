@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -105,4 +107,14 @@ final mitraBookingEventsProvider = StreamProvider.autoDispose
   return ref
       .watch(reverbClientProvider)
       .subscribe(ReverbClient.bookingChannel(bookingPublicId));
+});
+
+final mitraDocumentsProvider =
+    FutureProvider.autoDispose<List<TechnicianDocumentModel>>((ref) async {
+  return ref.watch(mitraRepositoryProvider).listDocuments();
+});
+
+final mitraMediaBytesProvider = FutureProvider.autoDispose
+    .family<Uint8List, String>((ref, contentPath) async {
+  return ref.watch(mitraRepositoryProvider).fetchMediaBytes(contentPath);
 });

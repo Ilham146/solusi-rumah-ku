@@ -2,8 +2,11 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BookingController;
+use App\Http\Controllers\Api\V1\BookingPhotoController;
 use App\Http\Controllers\Api\V1\HomeController;
 use App\Http\Controllers\Api\V1\MitraBookingController;
+use App\Http\Controllers\Api\V1\MitraBookingPhotoController;
+use App\Http\Controllers\Api\V1\MitraDocumentController;
 use App\Http\Controllers\Api\V1\MitraOfferController;
 use App\Http\Controllers\Api\V1\MitraProfileController;
 use App\Http\Controllers\Api\V1\ServiceCatalogController;
@@ -49,6 +52,14 @@ Route::prefix('v1')->group(function () {
             ->whereUuid('booking');
         Route::post('bookings/{booking:public_id}/cancel', [BookingController::class, 'cancel'])
             ->whereUuid('booking');
+        Route::get('bookings/{booking:public_id}/photos', [BookingPhotoController::class, 'index'])
+            ->whereUuid('booking');
+        Route::post('bookings/{booking:public_id}/photos', [BookingPhotoController::class, 'store'])
+            ->whereUuid('booking');
+        Route::get('bookings/{booking:public_id}/photos/{photo:public_id}/content', [BookingPhotoController::class, 'content'])
+            ->whereUuid(['booking', 'photo']);
+        Route::delete('bookings/{booking:public_id}/photos/{photo:public_id}', [BookingPhotoController::class, 'destroy'])
+            ->whereUuid(['booking', 'photo']);
     });
 
     Route::prefix('mitra')
@@ -61,6 +72,13 @@ Route::prefix('v1')->group(function () {
             Route::put('availability', [MitraProfileController::class, 'syncAvailability']);
             Route::post('location', [MitraProfileController::class, 'updateLocation']);
 
+            Route::get('documents', [MitraDocumentController::class, 'index']);
+            Route::post('documents', [MitraDocumentController::class, 'store']);
+            Route::get('documents/{document:public_id}/content', [MitraDocumentController::class, 'content'])
+                ->whereUuid('document');
+            Route::delete('documents/{document:public_id}', [MitraDocumentController::class, 'destroy'])
+                ->whereUuid('document');
+
             Route::get('offers', [MitraOfferController::class, 'index']);
             Route::post('offers/{offer:public_id}/accept', [MitraOfferController::class, 'accept'])
                 ->whereUuid('offer');
@@ -72,5 +90,13 @@ Route::prefix('v1')->group(function () {
                 ->whereUuid('booking');
             Route::post('bookings/{booking:public_id}/status', [MitraBookingController::class, 'updateStatus'])
                 ->whereUuid('booking');
+            Route::get('bookings/{booking:public_id}/photos', [MitraBookingPhotoController::class, 'index'])
+                ->whereUuid('booking');
+            Route::post('bookings/{booking:public_id}/photos', [MitraBookingPhotoController::class, 'store'])
+                ->whereUuid('booking');
+            Route::get('bookings/{booking:public_id}/photos/{photo:public_id}/content', [MitraBookingPhotoController::class, 'content'])
+                ->whereUuid(['booking', 'photo']);
+            Route::delete('bookings/{booking:public_id}/photos/{photo:public_id}', [MitraBookingPhotoController::class, 'destroy'])
+                ->whereUuid(['booking', 'photo']);
         });
 });

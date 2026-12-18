@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/mitra_booking_photos_section.dart';
 import '../widgets/mitra_ui_helpers.dart';
 
 class MitraBookingDetailScreen extends ConsumerStatefulWidget {
@@ -609,6 +610,11 @@ class _MitraBookingDetailScreenState
             ),
           ),
         ],
+        const SizedBox(height: AppSpacing.lg),
+        SrkFadeSlideIn(
+          delay: const Duration(milliseconds: 185),
+          child: MitraBookingPhotosSection(booking: booking),
+        ),
         if (booking.statusHistories.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.lg),
           SrkFadeSlideIn(

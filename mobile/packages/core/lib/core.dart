@@ -4,6 +4,7 @@ export 'src/config/api_config.dart';
 export 'src/models/auth_models.dart';
 export 'src/models/booking_models.dart';
 export 'src/models/home_models.dart';
+export 'src/models/media_models.dart';
 export 'src/models/mitra_models.dart';
 export 'src/models/service_models.dart';
 export 'src/network/api_client.dart';

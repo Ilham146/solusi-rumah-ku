@@ -1,4 +1,5 @@
 import 'booking_models.dart';
+import 'media_models.dart';
 
 int? _mInt(dynamic value) {
   if (value == null) return null;
@@ -423,6 +424,7 @@ class MitraBookingModel {
     this.customer,
     this.address,
     this.serviceLocation,
+    this.photos = const [],
     this.statusHistories = const [],
   });
 
@@ -448,7 +450,18 @@ class MitraBookingModel {
   final MitraCustomerInfoModel? customer;
   final MitraAddressInfoModel? address;
   final MitraCoordinatesModel? serviceLocation;
+  final List<BookingPhotoModel> photos;
   final List<BookingStatusHistoryModel> statusHistories;
+
+  bool get isTerminal =>
+      status == 'completed' || status == 'cancelled' || status == 'expired';
+
+  bool get canUploadPhotos =>
+      status == 'accepted' ||
+      status == 'en_route' ||
+      status == 'arrived' ||
+      status == 'in_progress' ||
+      status == 'completed';
 
   String get statusLabel => bookingStatusLabel(status);
 
@@ -461,6 +474,7 @@ class MitraBookingModel {
       };
 
   factory MitraBookingModel.fromJson(Map<String, dynamic> json) {
+    final rawPhotos = json['photos'] as List<dynamic>? ?? const [];
     final rawHistories = json['status_histories'] as List<dynamic>? ?? const [];
 
     return MitraBookingModel(
@@ -502,6 +516,11 @@ class MitraBookingModel {
               json['service_location'] as Map<String, dynamic>,
             )
           : null,
+      photos: [
+        for (final item in rawPhotos)
+          if (item is Map<String, dynamic>)
+            BookingPhotoModel.fromJson(item),
+      ],
       statusHistories: [
         for (final item in rawHistories)
           if (item is Map<String, dynamic>)

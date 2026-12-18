@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\Booking;
+use App\Models\BookingPhoto;
+use App\Modules\Media\Services\PrivateMediaService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
+
+class BookingPhotoController extends Controller
+{
+    public function __construct(
+        private readonly PrivateMediaService $mediaService,
+    ) {}
+
+    public function index(Request $request, Booking $booking): JsonResponse
+    {
+        $this->authorizeOwner($request, $booking);
+
+        $photos = $booking->photos()
+            ->with('uploader:id,name')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (BookingPhoto $photo): array => $this->mediaService->transformBookingPhoto($photo, $booking, 'bookings'))
+            ->values();
+
+        return response()->json(['data' => $photos]);
+    }
+
+    public function store(Request $request, Booking $booking): JsonResponse
+    {
+        $this->authorizeOwner($request, $booking);
+
+        if ($booking->status->isTerminal()) {
+            return response()->json([
+                'message' => 'Foto tidak dapat ditambahkan pada pesanan yang sudah berakhir.',
+            ], 422);
+        }
+
+        $maxCount = (int) config('media.booking_photo_max_count', 12);
+        if ($booking->photos()->count() >= $maxCount) {
+            return response()->json([
+                'message' => "Maksimal {$maxCount} foto per pesanan.",
+            ], 422);
+        }
+
+        $maxKb = (int) config('media.booking_photo_max_kb', 8192);
+        $validated = $request->validate([
+            'photo' => [
+                'required',
+                'file',
+                "max:{$maxKb}",
+                'mimes:jpg,jpeg,png,webp',
+                'mimetypes:image/jpeg,image/png,image/webp',
+            ],
+            'photo_type' => ['sometimes', 'string', Rule::in(['problem'])],
+            'caption' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $stored = $this->mediaService->storeUploadedFile(
+            file: $request->file('photo'),
+            directoryPrefix: 'booking-photos',
+            ownerPublicId: (string) $booking->public_id,
+            allowedMimeMap: PrivateMediaService::IMAGE_MIME_MAP,
+            fieldName: 'photo',
+        );
+
+        try {
+            $photo = BookingPhoto::create([
+                'booking_id' => $booking->id,
+                'uploaded_by' => $request->user()->id,
+                'photo_type' => $validated['photo_type'] ?? 'problem',
+                'object_key' => $stored['object_key'],
+                'mime_type' => $stored['mime_type'],
+                'file_size_bytes' => $stored['file_size_bytes'],
+                'caption' => $validated['caption'] ?? null,
+            ]);
+        } catch (Throwable $e) {
+            $this->mediaService->deleteQuietly($stored['object_key']);
+            throw $e;
+        }
+
+        $photo->load('uploader:id,name');
+
+        return response()->json([
+            'data' => $this->mediaService->transformBookingPhoto($photo, $booking, 'bookings'),
+        ], 201);
+    }
+
+    public function content(Request $request, Booking $booking, BookingPhoto $photo): StreamedResponse
+    {
+        $this->authorizeOwner($request, $booking);
+        abort_if((int) $photo->booking_id !== (int) $booking->id, 404, 'Foto tidak ditemukan.');
+
+        return $this->mediaService->streamStoredFile(
+            objectKey: $photo->object_key,
+            downloadBaseName: (string) $photo->public_id,
+            knownMimeType: $photo->mime_type,
+            sensitiveDocument: false,
+        );
+    }
+
+    public function destroy(Request $request, Booking $booking, BookingPhoto $photo): JsonResponse
+    {
+        $this->authorizeOwner($request, $booking);
+        abort_if((int) $photo->booking_id !== (int) $booking->id, 404, 'Foto tidak ditemukan.');
+        abort_if((int) $photo->uploaded_by !== (int) $request->user()->id, 403, 'Anda hanya dapat menghapus foto yang Anda unggah.');
+
+        if ($booking->status->isTerminal()) {
+            return response()->json([
+                'message' => 'Foto tidak dapat dihapus pada pesanan yang sudah berakhir.',
+            ], 422);
+        }
+
+        $objectKey = $photo->object_key;
+        $photo->delete();
+        $this->mediaService->deleteQuietly($objectKey);
+
+        return response()->json([
+            'message' => 'Foto berhasil dihapus.',
+        ]);
+    }
+
+    private function authorizeOwner(Request $request, Booking $booking): void
+    {
+        abort_if((int) $booking->customer_id !== (int) $request->user()->id, 403, 'Anda tidak memiliki akses ke pesanan ini.');
+    }
+}

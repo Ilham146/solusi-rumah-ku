@@ -18,6 +18,8 @@ dependencies:
     path: ../../packages/design_system
   core:
     path: ../../packages/core
+  image_picker: ^1.2.4
+  file_picker: ^13.6.3
 
 dev_dependencies:
   flutter_test:

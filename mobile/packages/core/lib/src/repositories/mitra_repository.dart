@@ -1,4 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
+
+import '../models/media_models.dart';
 
 import '../models/mitra_models.dart';
 import '../network/api_client.dart';
@@ -266,5 +270,175 @@ class MitraRepository {
     } on DioException catch (e) {
       throw ApiClient.mapDioError(e);
     }
+  }
+
+  Future<List<TechnicianDocumentModel>> listDocuments() async {
+    try {
+      final response = await _apiClient.dio.get('/mitra/documents');
+      final raw = (response.data as Map<String, dynamic>)['data'] as List<dynamic>? ?? const [];
+      return [
+        for (final item in raw)
+          if (item is Map<String, dynamic>) TechnicianDocumentModel.fromJson(item),
+      ];
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<TechnicianDocumentModel> uploadDocument({
+    required String documentType,
+    required Uint8List bytes,
+    required String filename,
+    DateTime? expiresAt,
+  }) async {
+    try {
+      final safeFilename = _normalizeUploadFilename(bytes, filename, fallback: 'document.jpg');
+      String? expiresDate;
+      if (expiresAt != null) {
+        final y = expiresAt.year.toString().padLeft(4, '0');
+        final m = expiresAt.month.toString().padLeft(2, '0');
+        final d = expiresAt.day.toString().padLeft(2, '0');
+        expiresDate = '$y-$m-$d';
+      }
+
+      final formData = FormData.fromMap({
+        'document_type': documentType,
+        'file': MultipartFile.fromBytes(bytes, filename: safeFilename),
+        if (expiresDate != null) 'expires_at': expiresDate,
+      });
+      final response = await _apiClient.dio.post(
+        '/mitra/documents',
+        data: formData,
+        options: Options(contentType: Headers.multipartFormDataContentType),
+      );
+      final data = (response.data as Map<String, dynamic>)['data'] as Map<String, dynamic>;
+      return TechnicianDocumentModel.fromJson(data);
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<void> deleteDocument(String documentPublicId) async {
+    try {
+      await _apiClient.dio.delete('/mitra/documents/$documentPublicId');
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<List<BookingPhotoModel>> listBookingPhotos(String bookingPublicId) async {
+    try {
+      final response = await _apiClient.dio.get('/mitra/bookings/$bookingPublicId/photos');
+      final raw = (response.data as Map<String, dynamic>)['data'] as List<dynamic>? ?? const [];
+      return [
+        for (final item in raw)
+          if (item is Map<String, dynamic>) BookingPhotoModel.fromJson(item),
+      ];
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<BookingPhotoModel> uploadBookingPhoto(
+    String bookingPublicId, {
+    required Uint8List bytes,
+    required String filename,
+    required String photoType,
+    String? caption,
+  }) async {
+    try {
+      final safeFilename = _normalizeUploadFilename(bytes, filename, fallback: 'photo.jpg');
+      final formData = FormData.fromMap({
+        'photo': MultipartFile.fromBytes(bytes, filename: safeFilename),
+        'photo_type': photoType,
+        if (caption != null && caption.trim().isNotEmpty) 'caption': caption.trim(),
+      });
+      final response = await _apiClient.dio.post(
+        '/mitra/bookings/$bookingPublicId/photos',
+        data: formData,
+        options: Options(contentType: Headers.multipartFormDataContentType),
+      );
+      final data = (response.data as Map<String, dynamic>)['data'] as Map<String, dynamic>;
+      return BookingPhotoModel.fromJson(data);
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<void> deleteBookingPhoto(String bookingPublicId, String photoPublicId) async {
+    try {
+      await _apiClient.dio.delete('/mitra/bookings/$bookingPublicId/photos/$photoPublicId');
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<Uint8List> fetchMediaBytes(String contentPath) async {
+    if (!contentPath.startsWith('/') || contentPath.startsWith('//')) {
+      throw ApiException('Path media tidak valid.');
+    }
+    try {
+      final response = await _apiClient.dio.get<List<int>>(
+        contentPath,
+        options: Options(
+          responseType: ResponseType.bytes,
+          headers: const {'Accept': '*/*'},
+        ),
+      );
+      final data = response.data;
+      if (data == null || data.isEmpty) {
+        throw ApiException('Konten media kosong.');
+      }
+      return data is Uint8List ? data : Uint8List.fromList(data);
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  String _normalizeUploadFilename(
+    Uint8List bytes,
+    String rawName, {
+    required String fallback,
+  }) {
+    final trimmed = rawName.trim();
+    final base = trimmed.isEmpty ? fallback : trimmed;
+    final dot = base.lastIndexOf('.');
+    final stem = dot > 0 ? base.substring(0, dot) : base;
+    final ext = _sniffExtension(bytes);
+    if (ext != null) return '$stem.$ext';
+    return dot > 0 ? base : fallback;
+  }
+
+  String? _sniffExtension(Uint8List bytes) {
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'png';
+    }
+    if (bytes.length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+      return 'jpg';
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'webp';
+    }
+    if (bytes.length >= 5 &&
+        bytes[0] == 0x25 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x44 &&
+        bytes[3] == 0x46 &&
+        bytes[4] == 0x2D) {
+      return 'pdf';
+    }
+    return null;
   }
 }

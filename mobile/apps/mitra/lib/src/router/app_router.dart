@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../screens/auth_screen.dart';
 import '../screens/mitra_availability_screen.dart';
+import '../screens/mitra_documents_screen.dart';
 import '../screens/mitra_booking_detail_screen.dart';
 import '../screens/mitra_bookings_screen.dart';
 import '../screens/mitra_home_screen.dart';
@@ -38,6 +39,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/availability',
         builder: (_, _) => const MitraAvailabilityScreen(),
+      ),
+      GoRoute(
+        path: '/documents',
+        builder: (_, _) => const MitraDocumentsScreen(),
       ),
       GoRoute(
         path: '/bookings/:publicId',

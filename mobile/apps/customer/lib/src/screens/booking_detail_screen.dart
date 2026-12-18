@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/booking_photos_section.dart';
 import '../widgets/service_ui_helpers.dart';
 
 const _dangerSoft = Color(0xFFFDECEA);
@@ -667,6 +668,12 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
                           ],
                         ),
                       ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+
+                    SrkFadeSlideIn(
+                      delay: const Duration(milliseconds: 150),
+                      child: BookingPhotosSection(booking: booking),
                     ),
                     const SizedBox(height: AppSpacing.md),
 

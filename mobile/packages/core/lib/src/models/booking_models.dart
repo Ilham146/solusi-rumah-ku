@@ -1,3 +1,5 @@
+import 'media_models.dart';
+
 int? _asInt(dynamic value) {
   if (value == null) return null;
   if (value is int) return value;
@@ -195,6 +197,7 @@ class BookingModel {
     this.home,
     this.address,
     this.technician,
+    this.photos = const [],
     this.statusHistories = const [],
   });
 
@@ -222,7 +225,13 @@ class BookingModel {
   final BookingHomeRefModel? home;
   final BookingAddressRefModel? address;
   final BookingTechnicianModel? technician;
+  final List<BookingPhotoModel> photos;
   final List<BookingStatusHistoryModel> statusHistories;
+
+  bool get isTerminal =>
+      status == 'completed' || status == 'cancelled' || status == 'expired';
+
+  bool get canUploadProblemPhoto => !isTerminal;
 
   bool get canCancel =>
       status == 'pending' || status == 'offering' || status == 'accepted';
@@ -230,6 +239,7 @@ class BookingModel {
   String get statusLabel => bookingStatusLabel(status);
 
   factory BookingModel.fromJson(Map<String, dynamic> json) {
+    final rawPhotos = json['photos'] as List<dynamic>? ?? const [];
     final rawHistories = json['status_histories'] as List<dynamic>? ?? const [];
 
     return BookingModel(
@@ -272,6 +282,11 @@ class BookingModel {
               json['technician'] as Map<String, dynamic>,
             )
           : null,
+      photos: [
+        for (final item in rawPhotos)
+          if (item is Map<String, dynamic>)
+            BookingPhotoModel.fromJson(item),
+      ],
       statusHistories: [
         for (final item in rawHistories)
           if (item is Map<String, dynamic>)
