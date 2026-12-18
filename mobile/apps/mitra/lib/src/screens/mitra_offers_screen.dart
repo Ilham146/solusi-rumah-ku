@@ -91,6 +91,36 @@ class _MitraOffersScreenState extends ConsumerState<MitraOffersScreen> {
   @override
   Widget build(BuildContext context) {
     final profileAsync = ref.watch(mitraProfileProvider);
+    final reverbState = switch (ref.watch(reverbConnectionStateProvider)) {
+      AsyncData(:final value) => value,
+      _ => ReverbConnectionState.disabled,
+    };
+    final profilePublicId = switch (profileAsync) {
+      AsyncData(:final value) => value?.publicId,
+      _ => null,
+    };
+
+    if (profilePublicId != null) {
+      ref.listen(mitraOfferEventsProvider(profilePublicId), (previous, next) {
+        final event = switch (next) {
+          AsyncData(:final value) => value,
+          _ => null,
+        };
+        if (event == null || !mounted) return;
+        if (event.event == 'offer.created' || event.event == 'offer.updated') {
+          ref.invalidate(mitraOffersProvider);
+          if (event.event == 'offer.created') {
+            final code = event.data['booking_code']?.toString() ?? '';
+            final isSos = event.data['is_emergency'] == true;
+            final prefix = isSos ? 'Penawaran SOS baru' : 'Penawaran baru';
+            showMitraSnackBar(
+              context,
+              code.isNotEmpty ? '$prefix: $code' : '$prefix masuk.',
+            );
+          }
+        }
+      });
+    }
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -109,6 +139,19 @@ class _MitraOffersScreenState extends ConsumerState<MitraOffersScreen> {
                 child: _OffersTopBar(onRefresh: _refresh),
               ),
             ),
+            if (reverbState != ReverbConnectionState.disabled)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _OffersLivePill(state: reverbState),
+                ),
+              ),
             Expanded(
               child: switch (profileAsync) {
                 AsyncLoading() => const Center(
@@ -830,6 +873,50 @@ class _RejectOfferDialogState extends State<_RejectOfferDialog> {
           child: const Text('Tolak'),
         ),
       ],
+    );
+  }
+}
+
+class _OffersLivePill extends StatelessWidget {
+  const _OffersLivePill({required this.state});
+
+  final ReverbConnectionState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, label) = switch (state) {
+      ReverbConnectionState.connected => (AppColors.sage, 'Live'),
+      ReverbConnectionState.connecting => (AppColors.warmOrange, 'Menyambung'),
+      ReverbConnectionState.disconnected => (Colors.black45, 'Offline'),
+      ReverbConnectionState.disabled => (Colors.transparent, ''),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.white.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -76,7 +76,7 @@ class BookingDispatchService
             limit: $maxOffers,
         );
 
-        return DB::transaction(function () use (
+        $dispatchResult = DB::transaction(function () use (
             $booking,
             $nearby,
             $offerTtlMinutes,
@@ -87,7 +87,7 @@ class BookingDispatchService
             $maxRadiusM,
             $maxVisitFee,
             $roundingStep,
-        ): Collection {
+        ): array {
             /** @var Booking $locked */
             $locked = Booking::query()->whereKey($booking->getKey())->lockForUpdate()->firstOrFail();
 
@@ -98,7 +98,11 @@ class BookingDispatchService
             }
 
             if ($nearby->isEmpty()) {
-                return collect();
+                return [
+                    'offers' => collect(),
+                    'transitioned_booking' => null,
+                    'from_status' => $locked->status,
+                ];
             }
 
             $expiresAt = now()->addMinutes(max(1, $offerTtlMinutes));
@@ -138,18 +142,51 @@ class BookingDispatchService
                 }
             }
 
+            $transitionedBooking = null;
+            $fromStatus = $locked->status;
             if ($offers->isNotEmpty() && $locked->status === BookingStatus::Pending) {
-                $this->stateMachine->transition(
+                $transitionedBooking = $this->stateMachine->transition(
                     booking: $locked,
                     toStatus: BookingStatus::Offering,
                     actorType: BookingActorType::System,
                     note: 'Penawaran dikirim ke teknisi terdekat.',
                     metadata: ['offers_sent' => $offers->count()],
+                    dispatchEvents: false,
                 );
             }
 
-            return $offers;
+            return [
+                'offers' => $offers,
+                'transitioned_booking' => $transitionedBooking,
+                'from_status' => $fromStatus,
+            ];
         });
+
+        /** @var Collection<int, BookingOffer> $offers */
+        $offers = $dispatchResult['offers'];
+        $dispatcher = app(BookingNotificationDispatcher::class);
+
+        if ($dispatchResult['transitioned_booking'] !== null) {
+            $dispatcher->statusChanged(
+                booking: $dispatchResult['transitioned_booking'],
+                fromStatus: $dispatchResult['from_status'],
+                actorType: BookingActorType::System,
+                note: 'Penawaran dikirim ke teknisi terdekat.',
+            );
+        }
+
+        $newOfferIds = $offers
+            ->filter(static fn (BookingOffer $offer): bool => $offer->wasRecentlyCreated)
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->values()
+            ->all();
+
+        if ($newOfferIds !== []) {
+            $dispatcher->offersCreatedByIds($newOfferIds);
+        }
+
+        return $offers;
     }
 
     /**
@@ -223,6 +260,7 @@ class BookingDispatchService
                 ];
             }
 
+            $fromStatus = $lockedBooking->status;
             $accepted = $this->stateMachine->transition(
                 booking: $lockedBooking,
                 toStatus: BookingStatus::Accepted,
@@ -231,6 +269,7 @@ class BookingDispatchService
                 note: 'Penawaran diterima oleh teknisi.',
                 technicianProfileId: $profile->id,
                 metadata: ['offer_public_id' => $lockedOffer->public_id],
+                dispatchEvents: false,
             );
 
             $visitFee = (int) $lockedOffer->offered_visit_fee;
@@ -246,25 +285,51 @@ class BookingDispatchService
                 'responded_at' => $now,
             ])->save();
 
-            BookingOffer::query()
+            $cancelledOfferIds = BookingOffer::query()
                 ->where('booking_id', $lockedBooking->id)
                 ->where('id', '!=', $lockedOffer->id)
                 ->where('status', 'sent')
-                ->update([
-                    'status' => 'cancelled',
-                    'responded_at' => $now,
-                    'rejection_reason' => 'Pesanan telah diterima teknisi lain.',
-                    'updated_at' => $now,
-                ]);
+                ->pluck('id')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+
+            if ($cancelledOfferIds !== []) {
+                BookingOffer::query()
+                    ->whereIn('id', $cancelledOfferIds)
+                    ->update([
+                        'status' => 'cancelled',
+                        'responded_at' => $now,
+                        'rejection_reason' => 'Pesanan telah diterima teknisi lain.',
+                        'updated_at' => $now,
+                    ]);
+            }
 
             return [
                 'ok' => true,
                 'booking' => $accepted->refresh(),
+                'from_status' => $fromStatus,
+                'updated_offer_ids' => array_merge([(int) $lockedOffer->id], $cancelledOfferIds),
             ];
         });
 
         if (! empty($outcome['forbidden'])) {
             throw new AuthorizationException('Penawaran ini bukan untuk profil teknisi Anda.');
+        }
+
+        if (! empty($outcome['ok']) && isset($outcome['booking'])) {
+            $dispatcher = app(BookingNotificationDispatcher::class);
+            $dispatcher->statusChanged(
+                booking: $outcome['booking'],
+                fromStatus: $outcome['from_status'],
+                actorType: BookingActorType::Technician,
+                note: 'Penawaran diterima oleh teknisi.',
+            );
+            $dispatcher->offersUpdatedByIds($outcome['updated_offer_ids'] ?? []);
+
+            return [
+                'ok' => true,
+                'booking' => $outcome['booking'],
+            ];
         }
 
         return $outcome;
@@ -301,6 +366,7 @@ class BookingDispatchService
                 return [
                     'ok' => false,
                     'message' => 'Penawaran sudah kedaluwarsa.',
+                    'expired_offer_id' => (int) $lockedOffer->id,
                 ];
             }
 
@@ -318,6 +384,14 @@ class BookingDispatchService
 
         if (! empty($outcome['forbidden'])) {
             throw new AuthorizationException('Penawaran ini bukan untuk profil teknisi Anda.');
+        }
+
+        $dispatcher = app(BookingNotificationDispatcher::class);
+        if (! empty($outcome['expired_offer_id'])) {
+            $dispatcher->offersUpdatedByIds([(int) $outcome['expired_offer_id']]);
+            unset($outcome['expired_offer_id']);
+        } elseif (! empty($outcome['ok']) && isset($outcome['offer'])) {
+            $dispatcher->offersUpdatedByIds([(int) $outcome['offer']->id]);
         }
 
         return $outcome;

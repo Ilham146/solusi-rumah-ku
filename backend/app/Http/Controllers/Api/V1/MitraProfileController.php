@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Modules\Bookings\Services\BookingNotificationDispatcher;
+
 use App\Http\Controllers\Controller;
 use App\Models\Service;
 use App\Models\TechnicianAvailability;
@@ -261,6 +263,14 @@ class MitraProfileController extends Controller
                 updated_at = EXCLUDED.updated_at
             SQL,
             [$profile->id, $accuracy, $now, $lng, $lat, $now, $now],
+        );
+
+        app(BookingNotificationDispatcher::class)->technicianLocationUpdated(
+            profile: $profile,
+            latitude: $lat,
+            longitude: $lng,
+            accuracyM: $accuracy,
+            recordedAt: $now->toIso8601String(),
         );
 
         return response()->json([

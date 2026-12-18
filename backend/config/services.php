@@ -46,6 +46,7 @@ return [
         'base_url' => rtrim((string) env('WA_GATEWAY_BASE_URL', 'http://wa-gateway:3001'), '/'),
         'internal_token' => (string) env('WA_GATEWAY_INTERNAL_TOKEN', ''),
         'timeout_seconds' => (int) env('WA_GATEWAY_TIMEOUT_SECONDS', 10),
+        'notifications_enabled' => filter_var(env('WA_NOTIFICATIONS_ENABLED', false), FILTER_VALIDATE_BOOL),
     ],
 
 ];

@@ -122,6 +122,34 @@ class _MitraBookingDetailScreenState
   Widget build(BuildContext context) {
     final detailAsync =
         ref.watch(mitraBookingDetailProvider(widget.bookingPublicId));
+    final reverbState = switch (ref.watch(reverbConnectionStateProvider)) {
+      AsyncData(:final value) => value,
+      _ => ReverbConnectionState.disabled,
+    };
+
+    ref.listen(
+      mitraBookingEventsProvider(widget.bookingPublicId),
+      (previous, next) {
+        final event = switch (next) {
+          AsyncData(:final value) => value,
+          _ => null,
+        };
+        if (event == null || !mounted) return;
+        if (event.event != 'booking.status_changed') return;
+
+        ref.invalidate(mitraBookingDetailProvider(widget.bookingPublicId));
+        ref.invalidate(mitraBookingsProvider);
+        if (event.data['to_status']?.toString() == 'completed') {
+          ref.invalidate(mitraProfileProvider);
+        }
+
+        final actorType = event.data['actor_type']?.toString();
+        final label = event.data['status_label']?.toString() ?? '';
+        if (actorType != 'technician' && label.isNotEmpty) {
+          showMitraSnackBar(context, 'Status pesanan diperbarui: $label');
+        }
+      },
+    );
 
     return SrkAmbientBackdrop(
       baseColor: AppColors.canvas,
@@ -139,6 +167,11 @@ class _MitraBookingDetailScreenState
             style: TextStyle(fontWeight: FontWeight.w700),
           ),
           actions: [
+            if (reverbState != ReverbConnectionState.disabled)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Center(child: _MitraDetailLivePill(state: reverbState)),
+              ),
             IconButton(
               onPressed: _refresh,
               tooltip: 'Muat ulang',
@@ -1066,6 +1099,50 @@ class _StatusUpdateDialogState extends State<_StatusUpdateDialog> {
           child: Text(_isCancel ? 'Batalkan' : 'Konfirmasi'),
         ),
       ],
+    );
+  }
+}
+
+class _MitraDetailLivePill extends StatelessWidget {
+  const _MitraDetailLivePill({required this.state});
+
+  final ReverbConnectionState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, label) = switch (state) {
+      ReverbConnectionState.connected => (AppColors.sage, 'Live'),
+      ReverbConnectionState.connecting => (AppColors.warmOrange, 'Sync'),
+      ReverbConnectionState.disconnected => (Colors.black45, 'Offline'),
+      ReverbConnectionState.disabled => (Colors.transparent, ''),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.white.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

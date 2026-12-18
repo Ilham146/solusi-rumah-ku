@@ -76,3 +76,33 @@ final mitraBookingDetailProvider = FutureProvider.autoDispose
     .family<MitraBookingModel, String>((ref, bookingPublicId) async {
   return ref.watch(mitraRepositoryProvider).getBooking(bookingPublicId);
 });
+
+final reverbClientProvider = Provider<ReverbClient>((ref) {
+  final client = ReverbClient(
+    apiClient: ref.watch(apiClientProvider),
+    tokenStorage: ref.watch(tokenStorageProvider),
+  );
+  ref.onDispose(client.dispose);
+  return client;
+});
+
+final reverbConnectionStateProvider =
+    StreamProvider.autoDispose<ReverbConnectionState>((ref) async* {
+  final client = ref.watch(reverbClientProvider);
+  yield client.connectionState;
+  yield* client.connectionStateStream;
+});
+
+final mitraOfferEventsProvider = StreamProvider.autoDispose
+    .family<ReverbEvent, String>((ref, technicianPublicId) {
+  return ref
+      .watch(reverbClientProvider)
+      .subscribe(ReverbClient.mitraChannel(technicianPublicId));
+});
+
+final mitraBookingEventsProvider = StreamProvider.autoDispose
+    .family<ReverbEvent, String>((ref, bookingPublicId) {
+  return ref
+      .watch(reverbClientProvider)
+      .subscribe(ReverbClient.bookingChannel(bookingPublicId));
+});

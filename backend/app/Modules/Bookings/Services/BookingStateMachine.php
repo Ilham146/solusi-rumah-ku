@@ -23,8 +23,10 @@ class BookingStateMachine
         ?string $note = null,
         ?int $technicianProfileId = null,
         array $metadata = [],
+        bool $dispatchEvents = true,
     ): Booking {
-        return DB::transaction(function () use (
+        /** @var array{booking: Booking, from_status: BookingStatus, closed_offer_ids: array<int, int>} $result */
+        $result = DB::transaction(function () use (
             $booking,
             $toStatus,
             $actorType,
@@ -32,7 +34,7 @@ class BookingStateMachine
             $note,
             $technicianProfileId,
             $metadata,
-        ): Booking {
+        ): array {
             /** @var Booking $locked */
             $locked = Booking::query()->whereKey($booking->getKey())->lockForUpdate()->firstOrFail();
             $fromStatus = $locked->status;
@@ -77,21 +79,30 @@ class BookingStateMachine
             $locked->status = $toStatus;
             $locked->save();
 
+            $closedOfferIds = [];
             if (in_array($toStatus, [BookingStatus::Cancelled, BookingStatus::Expired], true)) {
                 $now = now();
                 $offerReason = $note ?? ($toStatus === BookingStatus::Expired
                     ? 'Pesanan telah kedaluwarsa.'
                     : 'Pesanan telah dibatalkan.');
 
-                BookingOffer::query()
+                $closedOfferIds = BookingOffer::query()
                     ->where('booking_id', $locked->id)
                     ->where('status', 'sent')
-                    ->update([
-                        'status' => $toStatus === BookingStatus::Expired ? 'expired' : 'cancelled',
-                        'responded_at' => $now,
-                        'rejection_reason' => $offerReason,
-                        'updated_at' => $now,
-                    ]);
+                    ->pluck('id')
+                    ->map(static fn ($id): int => (int) $id)
+                    ->all();
+
+                if ($closedOfferIds !== []) {
+                    BookingOffer::query()
+                        ->whereIn('id', $closedOfferIds)
+                        ->update([
+                            'status' => $toStatus === BookingStatus::Expired ? 'expired' : 'cancelled',
+                            'responded_at' => $now,
+                            'rejection_reason' => $offerReason,
+                            'updated_at' => $now,
+                        ]);
+                }
             }
 
             BookingStatusHistory::create([
@@ -105,8 +116,25 @@ class BookingStateMachine
                 'created_at' => now(),
             ]);
 
-            return $locked->refresh();
+            return [
+                'booking' => $locked->refresh(),
+                'from_status' => $fromStatus,
+                'closed_offer_ids' => $closedOfferIds,
+            ];
         });
+
+        if ($dispatchEvents) {
+            $dispatcher = app(BookingNotificationDispatcher::class);
+            $dispatcher->statusChanged(
+                booking: $result['booking'],
+                fromStatus: $result['from_status'],
+                actorType: $actorType,
+                note: $note,
+            );
+            $dispatcher->offersUpdatedByIds($result['closed_offer_ids']);
+        }
+
+        return $result['booking'];
     }
 
     private function actorCanPerform(

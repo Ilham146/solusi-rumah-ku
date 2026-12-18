@@ -1,6 +1,8 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const express = require('express');
 const QRCode = require('qrcode');
 const { Client, LocalAuth } = require('whatsapp-web.js');
@@ -179,6 +181,38 @@ app.post('/send-otp', requireInternalToken, async (req, res) => {
   return res.status(200).json({ sent: true });
 });
 
+app.post('/send-message', requireInternalToken, async (req, res, next) => {
+  try {
+    const { phone, message } = req.body || {};
+
+    if (state !== 'ready') {
+      return res.status(503).json({ error: 'WhatsApp gateway belum siap', status: state });
+    }
+
+    const normalized = normalizeIndonesianPhone(phone);
+    if (!normalized) {
+      return res.status(422).json({ error: 'Format nomor telepon tidak valid' });
+    }
+
+    const text = String(message || '').trim();
+    if (!text || text.length > 1000) {
+      return res.status(422).json({ error: 'Isi pesan wajib diisi (maks 1000 karakter)' });
+    }
+
+    const numberDetails = await client.getNumberId(normalized);
+    if (!numberDetails) {
+      return res.status(422).json({ error: 'Nomor tidak terdaftar di WhatsApp' });
+    }
+
+    await client.sendMessage(numberDetails._serialized, text);
+    console.log(`[wa-gateway] Notifikasi terkirim ke ${normalized.slice(0, 4)}****${normalized.slice(-3)}`);
+
+    return res.status(200).json({ sent: true });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 app.use((req, res) => {
   res.status(404).json({ error: 'Not found' });
 });
@@ -191,6 +225,21 @@ app.use((err, req, res, next) => {
 
 const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`[wa-gateway] Listening on port ${PORT}`);
+  const profileDir = path.join(SESSION_PATH, `session-${CLIENT_ID}`);
+  function cleanStaleChromiumLocks() {
+    for (const fileName of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) {
+      const target = path.join(profileDir, fileName);
+      try {
+        fs.unlinkSync(target);
+        console.log(`[wa-gateway] Menghapus stale lock: ${fileName}`);
+      } catch (err) {
+        if (err && err.code !== 'ENOENT') {
+          console.warn(`[wa-gateway] Gagal hapus lock ${fileName}: ${err.message}`);
+        }
+      }
+    }
+  }
+  cleanStaleChromiumLocks();
   client.initialize().catch((err) => {
     state = 'disconnected';
     lastError = err.message;

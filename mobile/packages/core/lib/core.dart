@@ -7,6 +7,7 @@ export 'src/models/home_models.dart';
 export 'src/models/mitra_models.dart';
 export 'src/models/service_models.dart';
 export 'src/network/api_client.dart';
+export 'src/realtime/reverb_client.dart';
 export 'src/repositories/auth_repository.dart';
 export 'src/repositories/booking_repository.dart';
 export 'src/repositories/home_repository.dart';

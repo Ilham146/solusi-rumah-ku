@@ -9,6 +9,8 @@ use App\Http\Controllers\Api\V1\MitraProfileController;
 use App\Http\Controllers\Api\V1\ServiceCatalogController;
 use App\Http\Controllers\Api\V1\TechnicianSearchController;
 use App\Http\Middleware\EnsureMitraAccess;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -31,6 +33,10 @@ Route::prefix('v1')->group(function () {
     Route::get('service-categories', [ServiceCatalogController::class, 'categories']);
     Route::get('services', [ServiceCatalogController::class, 'services']);
     Route::get('services/{service:slug}', [ServiceCatalogController::class, 'show']);
+
+    Route::post('broadcasting/auth', function (Request $request) {
+        return Broadcast::auth($request);
+    })->middleware('auth:sanctum');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('homes', HomeController::class);

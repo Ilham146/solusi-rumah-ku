@@ -31,6 +31,15 @@ class BookingDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
+  double? _liveTechLat;
+  double? _liveTechLng;
+  double? _liveTechAccuracyM;
+  DateTime? _liveTechUpdatedAt;
+
+  double? _toDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '');
+  }
   bool _cancelling = false;
 
   Future<void> _confirmCancel(BookingModel booking) async {
@@ -112,6 +121,60 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
     final textTheme = Theme.of(context).textTheme;
     final detailAsync =
         ref.watch(bookingDetailProvider(widget.bookingPublicId));
+    final reverbState = switch (ref.watch(reverbConnectionStateProvider)) {
+      AsyncData(:final value) => value,
+      _ => ReverbConnectionState.disabled,
+    };
+
+    ref.listen(
+      customerBookingEventsProvider(widget.bookingPublicId),
+      (previous, next) {
+        final event = switch (next) {
+          AsyncData(:final value) => value,
+          _ => null,
+        };
+        if (event == null || !mounted) return;
+
+        if (event.event == 'booking.status_changed') {
+          ref.invalidate(bookingDetailProvider(widget.bookingPublicId));
+          ref.invalidate(bookingsProvider);
+
+          final toStatus = event.data['to_status']?.toString();
+          if (toStatus == 'completed' ||
+              toStatus == 'cancelled' ||
+              toStatus == 'expired') {
+            setState(() {
+              _liveTechLat = null;
+              _liveTechLng = null;
+              _liveTechAccuracyM = null;
+              _liveTechUpdatedAt = null;
+            });
+          }
+
+          final actorType = event.data['actor_type']?.toString();
+          final label = event.data['status_label']?.toString() ?? '';
+          if (actorType != 'customer' && label.isNotEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Status pesanan: $label')),
+            );
+          }
+        } else if (event.event == 'technician.location_updated') {
+          final lat = _toDouble(event.data['latitude']);
+          final lng = _toDouble(event.data['longitude']);
+          if (lat == null || lng == null) return;
+          final accuracy = _toDouble(event.data['accuracy_m']);
+          final recordedAt =
+              DateTime.tryParse(event.data['recorded_at']?.toString() ?? '')
+                  ?.toLocal();
+          setState(() {
+            _liveTechLat = lat;
+            _liveTechLng = lng;
+            _liveTechAccuracyM = accuracy;
+            _liveTechUpdatedAt = recordedAt ?? DateTime.now();
+          });
+        }
+      },
+    );
 
     return SrkAmbientBackdrop(
       baseColor: AppColors.canvas,
@@ -128,6 +191,29 @@ class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
             'Detail Pesanan',
             style: TextStyle(fontWeight: FontWeight.w700),
           ),
+          actions: [
+            if (reverbState != ReverbConnectionState.disabled)
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Center(
+                  child: _CustomerDetailLivePill(state: reverbState),
+                ),
+              ),
+          ],
+          bottom: (_liveTechLat != null && _liveTechLng != null)
+              ? PreferredSize(
+                  preferredSize: const Size.fromHeight(44),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: _LiveTechLocationBanner(
+                      latitude: _liveTechLat!,
+                      longitude: _liveTechLng!,
+                      accuracyM: _liveTechAccuracyM,
+                      updatedAt: _liveTechUpdatedAt,
+                    ),
+                  ),
+                )
+              : null,
         ),
         body: RefreshIndicator(
           color: AppColors.sage,
@@ -959,6 +1045,122 @@ class _CancelReasonDialogState extends State<_CancelReasonDialog> {
           child: const Text('Ya, Batalkan'),
         ),
       ],
+    );
+  }
+}
+
+class _CustomerDetailLivePill extends StatelessWidget {
+  const _CustomerDetailLivePill({required this.state});
+
+  final ReverbConnectionState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, label) = switch (state) {
+      ReverbConnectionState.connected => (AppColors.sage, 'Live'),
+      ReverbConnectionState.connecting => (AppColors.warmOrange, 'Sync'),
+      ReverbConnectionState.disconnected => (Colors.black45, 'Offline'),
+      ReverbConnectionState.disabled => (Colors.transparent, ''),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.white.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LiveTechLocationBanner extends StatelessWidget {
+  const _LiveTechLocationBanner({
+    required this.latitude,
+    required this.longitude,
+    this.accuracyM,
+    this.updatedAt,
+  });
+
+  final double latitude;
+  final double longitude;
+  final double? accuracyM;
+  final DateTime? updatedAt;
+
+  String _formatClock(DateTime dt) {
+    final h = dt.hour.toString().padLeft(2, '0');
+    final m = dt.minute.toString().padLeft(2, '0');
+    final s = dt.second.toString().padLeft(2, '0');
+    return '$h:$m:$s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final coords =
+        '${latitude.toStringAsFixed(5)}, ${longitude.toStringAsFixed(5)}';
+    final accText =
+        accuracyM != null ? ' (±${accuracyM!.round()} m)' : '';
+    final timeText = updatedAt != null ? _formatClock(updatedAt!) : '';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: AppColors.white.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.sage.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.location_on_rounded,
+            size: 16,
+            color: AppColors.sage,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              'Lokasi teknisi: $coords$accText',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
+              ),
+            ),
+          ),
+          if (timeText.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            Text(
+              timeText,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: Colors.black54,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
