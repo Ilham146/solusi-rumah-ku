@@ -49,4 +49,12 @@ return [
         'notifications_enabled' => filter_var(env('WA_NOTIFICATIONS_ENABLED', false), FILTER_VALIDATE_BOOL),
     ],
 
+    'ai_service' => [
+        'enabled' => filter_var(env('AI_SERVICE_ENABLED', true), FILTER_VALIDATE_BOOL),
+        'base_url' => rtrim((string) env('AI_SERVICE_BASE_URL', 'http://ai-service:8000'), '/'),
+        'api_key' => (string) env('AI_SERVICE_API_KEY', ''),
+        'timeout_seconds' => (int) env('AI_SERVICE_TIMEOUT_SECONDS', 5),
+        'fallback_to_local' => filter_var(env('AI_SERVICE_FALLBACK_TO_LOCAL', true), FILTER_VALIDATE_BOOL),
+    ],
+
 ];

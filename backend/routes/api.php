@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AiTriageController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\BookingPaymentController;
@@ -50,6 +51,9 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('homes', HomeController::class);
         Route::get('technicians/nearby', [TechnicianSearchController::class, 'nearby']);
+        Route::get('ai/status', [AiTriageController::class, 'status']);
+        Route::post('ai/triage', [AiTriageController::class, 'triage'])
+            ->middleware('throttle:30,1');
 
         Route::get('bookings', [BookingController::class, 'index']);
         Route::post('bookings/estimate', [BookingController::class, 'estimate']);
