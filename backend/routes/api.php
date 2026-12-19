@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\MitraBookingPhotoController;
 use App\Http\Controllers\Api\V1\MitraDocumentController;
 use App\Http\Controllers\Api\V1\MitraPaymentController;
 use App\Http\Controllers\Api\V1\MitraReviewController;
+use App\Http\Controllers\Api\V1\MitraWalletController;
 use App\Http\Controllers\Api\V1\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\MitraOfferController;
 use App\Http\Controllers\Api\V1\MitraProfileController;
@@ -116,6 +117,11 @@ Route::prefix('v1')->group(function () {
             Route::post('bookings/{booking:public_id}/payments/{payment:public_id}/confirm-cash', [MitraPaymentController::class, 'confirmCash'])
                 ->whereUuid(['booking', 'payment']);
             Route::get('reviews', [MitraReviewController::class, 'index']);
+            Route::get('wallet', [MitraWalletController::class, 'show']);
+            Route::get('payouts', [MitraWalletController::class, 'payouts']);
+            Route::post('payouts', [MitraWalletController::class, 'storePayout']);
+            Route::post('payouts/{payout:public_id}/cancel', [MitraWalletController::class, 'cancelPayout'])
+                ->whereUuid('payout');
         });
 });
 

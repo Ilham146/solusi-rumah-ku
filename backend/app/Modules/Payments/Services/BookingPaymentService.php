@@ -19,6 +19,7 @@ class BookingPaymentService
     public function __construct(
         private readonly BookingInvoiceService $invoiceService,
         private readonly PaymentGatewayResolver $gatewayResolver,
+        private readonly TechnicianLedgerService $ledgerService,
     ) {}
 
     public function initiatePayment(
@@ -160,6 +161,12 @@ class BookingPaymentService
                 ->where('status', 'pending')
                 ->update(['status' => 'cancelled', 'updated_at' => $now]);
 
+            $this->ledgerService->recordPaymentSettled(
+                payment: $locked,
+                actorType: $actorType,
+                actorId: $actorId,
+            );
+
             return $locked->refresh();
         });
 
@@ -256,6 +263,9 @@ class BookingPaymentService
                 'metadata' => $metadata,
             ];
 
+            $shouldRecordSettled = false;
+            $shouldRecordRefunded = false;
+
             if ($mappedStatus === 'paid') {
                 $now = now();
                 $updates['paid_at'] = $locked->paid_at ?? $now;
@@ -269,16 +279,35 @@ class BookingPaymentService
                         ->exists();
                     if ($paidElsewhere) {
                         $updates['metadata'] = array_merge($metadata, ['duplicate_paid' => true]);
+                    } else {
+                        $shouldRecordSettled = true;
                     }
                 } elseif ($invoice->status !== 'void') {
                     $invoice->forceFill([
                         'status' => 'paid',
                         'paid_at' => $now,
                     ])->save();
+                    $shouldRecordSettled = true;
                 }
+            } elseif ($mappedStatus === 'refunded') {
+                $shouldRecordRefunded = true;
             }
 
             $locked->forceFill($updates)->save();
+
+            if ($shouldRecordSettled) {
+                $this->ledgerService->recordPaymentSettled(
+                    payment: $locked,
+                    actorType: 'webhook',
+                    actorId: null,
+                );
+            } elseif ($shouldRecordRefunded) {
+                $this->ledgerService->recordPaymentRefunded(
+                    payment: $locked,
+                    actorType: 'webhook',
+                    actorId: null,
+                );
+            }
 
             return $locked->refresh();
         });

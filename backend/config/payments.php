@@ -17,4 +17,12 @@ return [
         ),
         'timeout_seconds' => (int) env('MIDTRANS_TIMEOUT_SECONDS', 15),
     ],
+    'commission' => [
+        'rate_bps' => (int) env('PLATFORM_COMMISSION_RATE_BPS', 1500),
+        'base' => env('PLATFORM_COMMISSION_BASE', 'invoice_total'),
+    ],
+    'payout' => [
+        'min_amount' => (int) env('PAYOUT_MIN_AMOUNT', 50000),
+        'currency' => 'IDR',
+    ],
 ];

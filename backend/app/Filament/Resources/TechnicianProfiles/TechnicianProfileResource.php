@@ -8,6 +8,7 @@ use App\Filament\Resources\TechnicianProfiles\Pages\ListTechnicianProfiles;
 use App\Filament\Resources\TechnicianProfiles\Schemas\TechnicianProfileForm;
 use App\Filament\Resources\TechnicianProfiles\Tables\TechnicianProfilesTable;
 use App\Filament\Resources\TechnicianProfiles\RelationManagers\DocumentsRelationManager;
+use App\Filament\Resources\TechnicianProfiles\RelationManagers\LedgerEntriesRelationManager;
 use App\Filament\Resources\TechnicianProfiles\RelationManagers\ReviewsRelationManager;
 use App\Models\TechnicianProfile;
 use BackedEnum;
@@ -48,6 +49,7 @@ class TechnicianProfileResource extends Resource
         return [
             DocumentsRelationManager::class,
             ReviewsRelationManager::class,
+            LedgerEntriesRelationManager::class,
         ];
     }
 

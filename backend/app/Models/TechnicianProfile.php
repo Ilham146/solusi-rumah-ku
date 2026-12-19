@@ -90,4 +90,14 @@ class TechnicianProfile extends Model
     {
         return $this->hasMany(BookingReview::class)->orderByDesc('id');
     }
+
+    public function ledgerEntries(): HasMany
+    {
+        return $this->hasMany(TechnicianLedgerEntry::class)->orderByDesc('id');
+    }
+
+    public function payoutRequests(): HasMany
+    {
+        return $this->hasMany(TechnicianPayoutRequest::class)->orderByDesc('id');
+    }
 }
