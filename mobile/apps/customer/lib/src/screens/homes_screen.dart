@@ -144,6 +144,33 @@ class HomesScreen extends ConsumerWidget {
           ),
           actions: [
             Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.xs),
+              child: Tooltip(
+                message: 'Akun & Privasi AI',
+                child: SrkPressScale(
+                  child: Material(
+                    color: AppColors.white.withValues(alpha: 0.92),
+                    shape: const CircleBorder(
+                      side: BorderSide(color: AppColors.border),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => context.push('/account'),
+                      child: const SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Icon(
+                          Icons.manage_accounts_outlined,
+                          size: 19,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
               padding: const EdgeInsets.only(right: AppSpacing.sm),
               child: Tooltip(
                 message: 'Keluar',

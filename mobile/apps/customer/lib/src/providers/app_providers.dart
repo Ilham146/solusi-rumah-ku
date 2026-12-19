@@ -37,6 +37,15 @@ final aiStatusProvider = FutureProvider.autoDispose<AiStatusModel>((ref) async {
   return ref.watch(aiRepositoryProvider).getStatus();
 });
 
+final currentUserProvider = FutureProvider.autoDispose<AuthUser>((ref) async {
+  return ref.watch(authRepositoryProvider).me();
+});
+
+final aiConsentsProvider =
+    FutureProvider.autoDispose<List<AiConsentRecordModel>>((ref) async {
+  return ref.watch(aiRepositoryProvider).listConsents();
+});
+
 final homesProvider = FutureProvider.autoDispose<List<HomeModel>>((ref) async {
   return ref.watch(homeRepositoryProvider).listHomes();
 });

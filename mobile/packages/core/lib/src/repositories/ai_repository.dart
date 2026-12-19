@@ -42,4 +42,24 @@ class AiRepository {
       throw ApiClient.mapDioError(e);
     }
   }
+
+  Future<List<AiConsentRecordModel>> listConsents({
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/ai/consents',
+        queryParameters: {'page': page, 'per_page': perPage},
+      );
+      final rawList = (response.data as Map<String, dynamic>)['data'];
+      if (rawList is! List) return const [];
+      return rawList
+          .whereType()
+          .map((e) => AiConsentRecordModel.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
 }

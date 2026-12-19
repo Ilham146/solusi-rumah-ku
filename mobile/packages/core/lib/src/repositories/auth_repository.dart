@@ -97,6 +97,27 @@ class AuthRepository {
     }
   }
 
+  Future<AuthUser> updateMe({
+    String? name,
+    String? locale,
+    String? timezone,
+  }) async {
+    try {
+      final response = await _apiClient.dio.patch(
+        '/auth/me',
+        data: {
+          if (name != null) 'name': name.trim(),
+          if (locale != null) 'locale': locale,
+          if (timezone != null) 'timezone': timezone,
+        },
+      );
+      final data = response.data as Map<String, dynamic>;
+      return AuthUser.fromJson(data['user'] as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
   Future<void> logout() async {
     try {
       await _apiClient.dio.post('/auth/logout');

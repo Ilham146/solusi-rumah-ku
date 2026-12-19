@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../screens/account_privacy_screen.dart';
 import '../screens/auth_screen.dart';
 import '../screens/booking_detail_screen.dart';
 import '../screens/bookings_screen.dart';
@@ -32,6 +33,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             channel: extra['channel']?.toString(),
           );
         },
+      ),
+      GoRoute(
+        path: '/account',
+        builder: (_, _) => const AccountPrivacyScreen(),
       ),
       GoRoute(
         path: '/services',

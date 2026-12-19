@@ -174,3 +174,55 @@ class AiTriageResultModel {
     );
   }
 }
+class AiConsentRecordModel {
+  const AiConsentRecordModel({
+    required this.publicId,
+    required this.actorRole,
+    required this.sourceType,
+    this.sourcePublicId,
+    this.bookingPublicId,
+    this.photoType,
+    required this.consentVersion,
+    required this.isGranted,
+    this.grantedAt,
+    this.revokedAt,
+    this.updatedAt,
+  });
+
+  final String publicId;
+  final String actorRole;
+  final String sourceType;
+  final String? sourcePublicId;
+  final String? bookingPublicId;
+  final String? photoType;
+  final String consentVersion;
+  final bool isGranted;
+  final DateTime? grantedAt;
+  final DateTime? revokedAt;
+  final DateTime? updatedAt;
+
+  bool get canToggleCustomerPhoto =>
+      actorRole == 'customer' &&
+      sourceType == 'booking_photo' &&
+      (bookingPublicId?.isNotEmpty ?? false) &&
+      (sourcePublicId?.isNotEmpty ?? false);
+
+  factory AiConsentRecordModel.fromJson(Map<String, dynamic> json) {
+    DateTime? parseDate(dynamic v) =>
+        v == null ? null : DateTime.tryParse(v.toString());
+
+    return AiConsentRecordModel(
+      publicId: json['public_id']?.toString() ?? '',
+      actorRole: json['actor_role']?.toString() ?? 'customer',
+      sourceType: json['source_type']?.toString() ?? 'booking_photo',
+      sourcePublicId: json['source_public_id']?.toString(),
+      bookingPublicId: json['booking_public_id']?.toString(),
+      photoType: json['photo_type']?.toString(),
+      consentVersion: json['consent_version']?.toString() ?? 'v1',
+      isGranted: _aiBool(json['is_granted']),
+      grantedAt: parseDate(json['granted_at']),
+      revokedAt: parseDate(json['revoked_at']),
+      updatedAt: parseDate(json['updated_at']),
+    );
+  }
+}
