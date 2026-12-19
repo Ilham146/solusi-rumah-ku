@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart'
     show
@@ -33,6 +34,28 @@ class BookingDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _BookingDetailScreenState extends ConsumerState<BookingDetailScreen> {
+  StreamSubscription<ReverbEvent>? _reverbSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _reverbSub = ref
+        .read(reverbClientProvider)
+        .subscribe(ReverbClient.bookingChannel(widget.bookingPublicId))
+        .listen((event) {
+      if (!mounted) return;
+      if (event.event == 'booking.payment_updated' ||
+          event.event == '.booking.payment_updated') {
+        ref.invalidate(bookingDetailProvider(widget.bookingPublicId));
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _reverbSub?.cancel();
+    super.dispose();
+  }
   double? _liveTechLat;
   double? _liveTechLng;
   double? _liveTechAccuracyM;

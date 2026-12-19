@@ -4,6 +4,7 @@ namespace App\Modules\Payments\Services;
 
 use App\Models\Booking;
 use App\Models\BookingInvoice;
+use App\Events\BookingPaymentUpdated;
 use App\Models\BookingPayment;
 use App\Models\User;
 use App\Modules\Payments\Contracts\PaymentGatewayInterface;
@@ -110,7 +111,7 @@ class BookingPaymentService
         string $actorType,
         ?int $actorId = null,
     ): BookingPayment {
-        return DB::transaction(function () use ($payment, $actorType, $actorId): BookingPayment {
+        $updated = DB::transaction(function () use ($payment, $actorType, $actorId): BookingPayment {
             /** @var BookingPayment $locked */
             $locked = BookingPayment::query()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
             /** @var BookingInvoice $invoice */
@@ -161,6 +162,10 @@ class BookingPaymentService
 
             return $locked->refresh();
         });
+
+        $this->broadcastPaymentUpdated($updated);
+
+        return $updated;
     }
 
     /**
@@ -278,11 +283,37 @@ class BookingPaymentService
             return $locked->refresh();
         });
 
+        $this->broadcastPaymentUpdated($updated);
+
         return [
             'ok' => true,
             'http_status' => 200,
             'message' => 'Webhook berhasil diproses.',
             'payment' => $updated,
         ];
+    }
+
+    private function broadcastPaymentUpdated(BookingPayment $payment): void
+    {
+        $payment->loadMissing(['booking:id,public_id', 'invoice:id,public_id,status']);
+        $booking = $payment->booking;
+        $invoice = $payment->invoice;
+
+        if ($booking === null || $invoice === null) {
+            return;
+        }
+
+        event(new BookingPaymentUpdated(
+            bookingPublicId: (string) $booking->public_id,
+            invoicePublicId: (string) $invoice->public_id,
+            invoiceStatus: (string) $invoice->status,
+            paymentPublicId: (string) $payment->public_id,
+            paymentStatus: (string) $payment->status,
+            method: (string) $payment->method,
+            provider: (string) $payment->provider,
+            amount: (int) $payment->amount,
+            confirmedByType: $payment->confirmed_by_type,
+            paidAtIso: $payment->paid_at?->toIso8601String(),
+        ));
     }
 }

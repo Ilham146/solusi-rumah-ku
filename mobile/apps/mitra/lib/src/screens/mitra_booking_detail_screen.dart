@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart'
     show
@@ -31,6 +32,28 @@ class MitraBookingDetailScreen extends ConsumerStatefulWidget {
 
 class _MitraBookingDetailScreenState
     extends ConsumerState<MitraBookingDetailScreen> {
+  StreamSubscription<ReverbEvent>? _reverbSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _reverbSub = ref
+        .read(reverbClientProvider)
+        .subscribe(ReverbClient.bookingChannel(widget.bookingPublicId))
+        .listen((event) {
+      if (!mounted) return;
+      if (event.event == 'booking.payment_updated' ||
+          event.event == '.booking.payment_updated') {
+        ref.invalidate(mitraBookingDetailProvider(widget.bookingPublicId));
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _reverbSub?.cancel();
+    super.dispose();
+  }
   bool _updating = false;
 
   Future<void> _refresh() async {
