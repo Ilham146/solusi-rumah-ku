@@ -49,6 +49,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return ServiceBookingScreen(
             serviceSlug: state.pathParameters['slug'] ?? '',
             initialService: initialService,
+            initialProblem: state.uri.queryParameters['problem'],
           );
         },
       ),

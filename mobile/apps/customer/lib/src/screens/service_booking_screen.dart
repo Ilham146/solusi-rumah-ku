@@ -17,10 +17,12 @@ class ServiceBookingScreen extends ConsumerStatefulWidget {
     super.key,
     required this.serviceSlug,
     this.initialService,
+    this.initialProblem,
   });
 
   final String serviceSlug;
   final ServiceModel? initialService;
+  final String? initialProblem;
 
   @override
   ConsumerState<ServiceBookingScreen> createState() =>
@@ -36,6 +38,15 @@ class _ServiceBookingScreenState extends ConsumerState<ServiceBookingScreen> {
   DateTime? _scheduledAt;
   bool _safetyAccepted = false;
   bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final prefill = widget.initialProblem?.trim();
+    if (prefill != null && prefill.isNotEmpty) {
+      _problemController.text = prefill;
+    }
+  }
 
   @override
   void dispose() {

@@ -29,6 +29,14 @@ final bookingRepositoryProvider = Provider<BookingRepository>((ref) {
   return BookingRepository(apiClient: ref.watch(apiClientProvider));
 });
 
+final aiRepositoryProvider = Provider<AiRepository>((ref) {
+  return AiRepository(apiClient: ref.watch(apiClientProvider));
+});
+
+final aiStatusProvider = FutureProvider.autoDispose<AiStatusModel>((ref) async {
+  return ref.watch(aiRepositoryProvider).getStatus();
+});
+
 final homesProvider = FutureProvider.autoDispose<List<HomeModel>>((ref) async {
   return ref.watch(homeRepositoryProvider).listHomes();
 });
