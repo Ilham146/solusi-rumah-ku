@@ -6,6 +6,8 @@ return [
     'midtrans' => [
         'server_key' => env('MIDTRANS_SERVER_KEY', ''),
         'client_key' => env('MIDTRANS_CLIENT_KEY', ''),
+        'signature_secret_key' => env('MIDTRANS_SIGNATURE_SECRET_KEY', ''),
+        'signature_secret_key_previous' => env('MIDTRANS_SIGNATURE_SECRET_KEY_PREVIOUS', ''),
         'is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
         'snap_url' => env(
             'MIDTRANS_SNAP_URL',

@@ -135,6 +135,8 @@ class PaymentAndReviewApiTest extends TestCase
         config([
             'payments.gateway_driver' => 'midtrans',
             'payments.midtrans.server_key' => 'SB-Mid-server-TESTKEY',
+            'payments.midtrans.signature_secret_key' => '',
+            'payments.midtrans.signature_secret_key_previous' => '',
             'payments.midtrans.snap_url' => 'https://app.sandbox.midtrans.com/snap/v1/transactions',
         ]);
         $this->seed(MakassarServiceCatalogSeeder::class);

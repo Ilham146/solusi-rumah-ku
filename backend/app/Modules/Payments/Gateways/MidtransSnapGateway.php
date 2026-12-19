@@ -87,23 +87,53 @@ class MidtransSnapGateway implements PaymentGatewayInterface
 
     public function verifyWebhookSignature(array $payload): bool
     {
-        $serverKey = trim((string) config('payments.midtrans.server_key', ''));
-        if ($serverKey === '') {
+        $secrets = $this->resolveWebhookSignatureSecrets();
+        if ($secrets === []) {
             return false;
         }
 
         $orderId = (string) ($payload['order_id'] ?? '');
         $statusCode = (string) ($payload['status_code'] ?? '');
         $grossAmount = (string) ($payload['gross_amount'] ?? '');
-        $signatureKey = (string) ($payload['signature_key'] ?? '');
+        $signatureKey = strtolower((string) ($payload['signature_key'] ?? ''));
 
         if ($orderId === '' || $statusCode === '' || $grossAmount === '' || $signatureKey === '') {
             return false;
         }
 
-        $expected = hash('sha512', $orderId.$statusCode.$grossAmount.$serverKey);
+        $raw = $orderId.$statusCode.$grossAmount;
+        $matched = false;
 
-        return hash_equals($expected, strtolower($signatureKey));
+        foreach ($secrets as $secret) {
+            $expected = hash('sha512', $raw.$secret);
+            if (hash_equals($expected, $signatureKey)) {
+                $matched = true;
+            }
+        }
+
+        return $matched;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function resolveWebhookSignatureSecrets(): array
+    {
+        $current = trim((string) config('payments.midtrans.signature_secret_key', ''));
+        $previous = trim((string) config('payments.midtrans.signature_secret_key_previous', ''));
+
+        $dedicated = array_values(array_unique(array_filter(
+            [$current, $previous],
+            static fn (string $value): bool => $value !== '',
+        )));
+
+        if ($dedicated !== []) {
+            return $dedicated;
+        }
+
+        $serverKey = trim((string) config('payments.midtrans.server_key', ''));
+
+        return $serverKey !== '' ? [$serverKey] : [];
     }
 
     public function mapWebhookStatus(array $payload): string
