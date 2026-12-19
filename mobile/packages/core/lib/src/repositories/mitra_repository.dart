@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import '../models/media_models.dart';
 import '../models/payment_review_models.dart';
+import '../models/wallet_models.dart';
 
 import '../models/mitra_models.dart';
 import '../network/api_client.dart';
@@ -431,6 +432,89 @@ class MitraRepository {
         queryParameters: {'page': page},
       );
       return PaginatedMitraReviewsModel.fromJson(
+        response.data as Map<String, dynamic>,
+      );
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<PaginatedWalletModel> getWallet({
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/mitra/wallet',
+        queryParameters: {'page': page, 'per_page': perPage},
+      );
+      return PaginatedWalletModel.fromJson(
+        response.data as Map<String, dynamic>,
+      );
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<PaginatedPayoutsModel> listPayouts({
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/mitra/payouts',
+        queryParameters: {'page': page, 'per_page': perPage},
+      );
+      return PaginatedPayoutsModel.fromJson(
+        response.data as Map<String, dynamic>,
+      );
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<PayoutActionResult> createPayout({
+    required int amount,
+    required String bankName,
+    required String accountNumber,
+    required String accountHolderName,
+    String? notes,
+  }) async {
+    try {
+      final trimmedNotes = notes?.trim();
+      final response = await _apiClient.dio.post(
+        '/mitra/payouts',
+        data: {
+          'amount': amount,
+          'bank_name': bankName.trim(),
+          'account_number': accountNumber.trim(),
+          'account_holder_name': accountHolderName.trim(),
+          if (trimmedNotes != null && trimmedNotes.isNotEmpty)
+            'notes': trimmedNotes,
+        },
+      );
+      return PayoutActionResult.fromJson(
+        response.data as Map<String, dynamic>,
+      );
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<PayoutActionResult> cancelPayout({
+    required String publicId,
+    String? reason,
+  }) async {
+    try {
+      final trimmedReason = reason?.trim();
+      final response = await _apiClient.dio.post(
+        '/mitra/payouts/$publicId/cancel',
+        data: {
+          if (trimmedReason != null && trimmedReason.isNotEmpty)
+            'reason': trimmedReason,
+        },
+      );
+      return PayoutActionResult.fromJson(
         response.data as Map<String, dynamic>,
       );
     } on DioException catch (e) {

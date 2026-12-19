@@ -5,6 +5,7 @@ import '../screens/auth_screen.dart';
 import '../screens/mitra_availability_screen.dart';
 import '../screens/mitra_documents_screen.dart';
 import '../screens/mitra_reviews_screen.dart';
+import '../screens/mitra_wallet_screen.dart';
 import '../screens/mitra_booking_detail_screen.dart';
 import '../screens/mitra_bookings_screen.dart';
 import '../screens/mitra_home_screen.dart';
@@ -48,6 +49,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/reviews',
         builder: (_, _) => const MitraReviewsScreen(),
+      ),
+      GoRoute(
+        path: '/wallet',
+        builder: (_, _) => const MitraWalletScreen(),
       ),
       GoRoute(
         path: '/bookings/:publicId',

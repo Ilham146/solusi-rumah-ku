@@ -640,6 +640,21 @@ class _MitraHomeScreenState extends ConsumerState<MitraHomeScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: _QuickActionTile(
+                      icon: Icons.account_balance_wallet_outlined,
+                      title: 'Dompet & Payout',
+                      subtitle: 'Saldo, komisi & penarikan',
+                      accentColor: AppColors.sage,
+                      accentBg: AppColors.sageSoft,
+                      onTap: () => context.push('/wallet'),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),

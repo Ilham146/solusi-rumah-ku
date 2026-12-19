@@ -123,3 +123,13 @@ final mitraReviewsProvider =
     FutureProvider.autoDispose<PaginatedMitraReviewsModel>((ref) async {
   return ref.watch(mitraRepositoryProvider).listReviews(page: 1);
 });
+
+final mitraWalletProvider =
+    FutureProvider.autoDispose<PaginatedWalletModel>((ref) async {
+  return ref.watch(mitraRepositoryProvider).getWallet(page: 1);
+});
+
+final mitraPayoutsProvider =
+    FutureProvider.autoDispose<PaginatedPayoutsModel>((ref) async {
+  return ref.watch(mitraRepositoryProvider).listPayouts(page: 1);
+});
