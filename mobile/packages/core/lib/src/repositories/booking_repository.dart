@@ -154,6 +154,7 @@ class BookingRepository {
     required String filename,
     String photoType = 'problem',
     String? caption,
+    bool aiTrainingConsent = false,
   }) async {
     try {
       final safeFilename = _normalizeUploadFilename(bytes, filename, fallback: 'photo.jpg');
@@ -161,6 +162,7 @@ class BookingRepository {
         'photo': MultipartFile.fromBytes(bytes, filename: safeFilename),
         'photo_type': photoType,
         if (caption != null && caption.trim().isNotEmpty) 'caption': caption.trim(),
+        'ai_training_consent': aiTrainingConsent ? '1' : '0',
       });
       final response = await _apiClient.dio.post(
         '/bookings/$bookingPublicId/photos',
@@ -168,6 +170,24 @@ class BookingRepository {
         options: Options(contentType: Headers.multipartFormDataContentType),
       );
       final data = (response.data as Map<String, dynamic>)['data'] as Map<String, dynamic>;
+      return BookingPhotoModel.fromJson(data);
+    } on DioException catch (e) {
+      throw ApiClient.mapDioError(e);
+    }
+  }
+
+  Future<BookingPhotoModel> updatePhotoAiConsent(
+    String bookingPublicId,
+    String photoPublicId, {
+    required bool isGranted,
+  }) async {
+    try {
+      final response = await _apiClient.dio.put(
+        '/bookings/$bookingPublicId/photos/$photoPublicId/ai-consent',
+        data: {'is_granted': isGranted},
+      );
+      final data =
+          (response.data as Map<String, dynamic>)['data'] as Map<String, dynamic>;
       return BookingPhotoModel.fromJson(data);
     } on DioException catch (e) {
       throw ApiClient.mapDioError(e);

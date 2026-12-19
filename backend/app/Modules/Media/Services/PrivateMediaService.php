@@ -204,7 +204,7 @@ class PrivateMediaService
     ): array {
         $normalizedPrefix = trim($scopePrefix, '/');
 
-        return [
+        return array_merge([
             'public_id' => $photo->public_id,
             'photo_type' => $photo->photo_type,
             'mime_type' => $photo->mime_type,
@@ -216,7 +216,7 @@ class PrivateMediaService
                 : 'technician',
             'content_path' => "/{$normalizedPrefix}/{$booking->public_id}/photos/{$photo->public_id}/content",
             'created_at' => $photo->created_at?->toIso8601String(),
-        ];
+        ], app(\App\Modules\Ai\Services\AiTrainingConsentService::class)->serializeFields($photo));
     }
 
     /**

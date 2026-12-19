@@ -432,8 +432,8 @@ class BookingController extends Controller
         if ($includeHistory) {
             $mediaService = app(\App\Modules\Media\Services\PrivateMediaService::class);
             $photos = $booking->relationLoaded('photos')
-                ? $booking->photos
-                : $booking->photos()->with('uploader:id,name')->orderBy('id')->get();
+                ? $booking->photos->loadMissing(['uploader:id,name', 'aiTrainingConsents'])
+                : $booking->photos()->with(['uploader:id,name', 'aiTrainingConsents'])->orderBy('id')->get();
 
             $payload['photos'] = $photos
                 ->map(fn (\App\Models\BookingPhoto $photo): array => $mediaService->transformBookingPhoto($photo, $booking, 'bookings'))

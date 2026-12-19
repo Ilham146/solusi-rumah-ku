@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AiConsentController;
 use App\Http\Controllers\Api\V1\AiTriageController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BookingController;
@@ -54,6 +55,7 @@ Route::prefix('v1')->group(function () {
         Route::get('ai/status', [AiTriageController::class, 'status']);
         Route::post('ai/triage', [AiTriageController::class, 'triage'])
             ->middleware('throttle:30,1');
+        Route::get('ai/consents', [AiConsentController::class, 'index']);
 
         Route::get('bookings', [BookingController::class, 'index']);
         Route::post('bookings/estimate', [BookingController::class, 'estimate']);
@@ -69,6 +71,8 @@ Route::prefix('v1')->group(function () {
         Route::get('bookings/{booking:public_id}/photos/{photo:public_id}/content', [BookingPhotoController::class, 'content'])
             ->whereUuid(['booking', 'photo']);
         Route::delete('bookings/{booking:public_id}/photos/{photo:public_id}', [BookingPhotoController::class, 'destroy'])
+            ->whereUuid(['booking', 'photo']);
+        Route::put('bookings/{booking:public_id}/photos/{photo:public_id}/ai-consent', [AiConsentController::class, 'updateCustomerPhotoConsent'])
             ->whereUuid(['booking', 'photo']);
         Route::get('bookings/{booking:public_id}/invoice', [BookingPaymentController::class, 'showInvoice'])
             ->whereUuid('booking');
@@ -115,6 +119,8 @@ Route::prefix('v1')->group(function () {
             Route::get('bookings/{booking:public_id}/photos/{photo:public_id}/content', [MitraBookingPhotoController::class, 'content'])
                 ->whereUuid(['booking', 'photo']);
             Route::delete('bookings/{booking:public_id}/photos/{photo:public_id}', [MitraBookingPhotoController::class, 'destroy'])
+                ->whereUuid(['booking', 'photo']);
+            Route::put('bookings/{booking:public_id}/photos/{photo:public_id}/ai-consent', [AiConsentController::class, 'updateMitraPhotoConsent'])
                 ->whereUuid(['booking', 'photo']);
             Route::get('bookings/{booking:public_id}/invoice', [MitraPaymentController::class, 'showInvoice'])
                 ->whereUuid('booking');

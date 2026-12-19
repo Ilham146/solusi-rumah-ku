@@ -29,6 +29,7 @@ class _BookingPhotosSectionState extends ConsumerState<BookingPhotosSection> {
   final ImagePicker _picker = ImagePicker();
   bool _uploading = false;
   String? _deletingPhotoId;
+  String? _updatingConsentPhotoId;
 
   Future<void> _startUploadFlow() async {
     final source = await showModalBottomSheet<ImageSource>(
@@ -77,8 +78,8 @@ class _BookingPhotosSectionState extends ConsumerState<BookingPhotosSection> {
     );
     if (picked == null || !mounted) return;
 
-    final caption = await _askCaption();
-    if (caption == null || !mounted) return;
+    final meta = await _askCaption();
+    if (meta == null || !mounted) return;
 
     setState(() => _uploading = true);
     try {
@@ -88,7 +89,8 @@ class _BookingPhotosSectionState extends ConsumerState<BookingPhotosSection> {
             bytes: bytes,
             filename: picked.name,
             photoType: 'problem',
-            caption: caption.trim().isEmpty ? null : caption.trim(),
+            caption: meta.caption.trim().isEmpty ? null : meta.caption.trim(),
+            aiTrainingConsent: meta.aiTrainingConsent,
           );
       if (!mounted) return;
       ref.invalidate(bookingDetailProvider(widget.booking.publicId));
@@ -110,35 +112,41 @@ class _BookingPhotosSectionState extends ConsumerState<BookingPhotosSection> {
     }
   }
 
-  Future<String?> _askCaption() async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
+  Future<({String caption, bool aiTrainingConsent})?> _askCaption() async {
+    return showDialog<({String caption, bool aiTrainingConsent})>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Catatan Foto (Opsional)'),
-        content: TextField(
-          controller: controller,
-          maxLength: 200,
-          maxLines: 2,
-          decoration: const InputDecoration(
-            hintText: 'Mis. AC menetes di sisi kanan...',
+      builder: (_) => const _CustomerUploadMetaDialog(),
+    );
+  }
+
+  Future<void> _toggleAiConsent(BookingPhotoModel photo) async {
+    final nextValue = !photo.aiTrainingConsentGranted;
+    setState(() => _updatingConsentPhotoId = photo.publicId);
+    try {
+      await ref.read(bookingRepositoryProvider).updatePhotoAiConsent(
+            widget.booking.publicId,
+            photo.publicId,
+            isGranted: nextValue,
+          );
+      if (!mounted) return;
+      ref.invalidate(bookingDetailProvider(widget.booking.publicId));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            nextValue
+                ? 'Izin pelatihan AI untuk foto diaktifkan.'
+                : 'Izin pelatihan AI untuk foto dicabut.',
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(null),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.sage),
-            onPressed: () => Navigator.of(ctx).pop(controller.text),
-            child: const Text('Unggah'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    return result;
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      if (mounted) setState(() => _updatingConsentPhotoId = null);
+    }
   }
 
   Future<void> _confirmDelete(BookingPhotoModel photo) async {
@@ -282,18 +290,23 @@ class _BookingPhotosSectionState extends ConsumerState<BookingPhotosSection> {
                 crossAxisCount: 2,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
-                childAspectRatio: 0.86,
+                childAspectRatio: 0.76,
               ),
               itemBuilder: (context, index) {
                 final photo = photos[index];
                 final canDelete = !widget.booking.isTerminal &&
                     photo.isUploadedByCustomer &&
                     _deletingPhotoId != photo.publicId;
+                final canToggleConsent = photo.isUploadedByCustomer &&
+                    _updatingConsentPhotoId != photo.publicId;
                 return _CustomerPhotoTile(
                   photo: photo,
                   deleting: _deletingPhotoId == photo.publicId,
+                  updatingConsent: _updatingConsentPhotoId == photo.publicId,
                   onTapPreview: (bytes) => _openPreview(photo, bytes),
                   onDelete: canDelete ? () => _confirmDelete(photo) : null,
+                  onToggleConsent:
+                      canToggleConsent ? () => _toggleAiConsent(photo) : null,
                 );
               },
             ),
@@ -307,14 +320,18 @@ class _CustomerPhotoTile extends ConsumerWidget {
   const _CustomerPhotoTile({
     required this.photo,
     required this.deleting,
+    required this.updatingConsent,
     required this.onTapPreview,
     this.onDelete,
+    this.onToggleConsent,
   });
 
   final BookingPhotoModel photo;
   final bool deleting;
+  final bool updatingConsent;
   final void Function(Uint8List bytes) onTapPreview;
   final VoidCallback? onDelete;
+  final VoidCallback? onToggleConsent;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -425,8 +442,142 @@ class _CustomerPhotoTile extends ConsumerWidget {
               ),
             ),
           ),
+          if (onToggleConsent != null || updatingConsent)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: updatingConsent ? null : onToggleConsent,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: photo.aiTrainingConsentGranted
+                        ? AppColors.sageSoft
+                        : AppColors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: photo.aiTrainingConsentGranted
+                          ? AppColors.sage.withValues(alpha: 0.45)
+                          : AppColors.border,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (updatingConsent)
+                        const SizedBox(
+                          width: 10,
+                          height: 10,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 1.6,
+                            color: AppColors.sage,
+                          ),
+                        )
+                      else
+                        Icon(
+                          photo.aiTrainingConsentGranted
+                              ? Icons.verified_user_outlined
+                              : Icons.privacy_tip_outlined,
+                          size: 12,
+                          color: photo.aiTrainingConsentGranted
+                              ? AppColors.sage
+                              : AppColors.ink.withValues(alpha: 0.6),
+                        ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          photo.aiTrainingConsentGranted
+                              ? 'Izin AI: Aktif'
+                              : 'Izin AI: Off',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: photo.aiTrainingConsentGranted
+                                ? AppColors.sage
+                                : AppColors.ink.withValues(alpha: 0.68),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
+    );
+  }
+}
+
+class _CustomerUploadMetaDialog extends StatefulWidget {
+  const _CustomerUploadMetaDialog();
+
+  @override
+  State<_CustomerUploadMetaDialog> createState() =>
+      _CustomerUploadMetaDialogState();
+}
+
+class _CustomerUploadMetaDialogState extends State<_CustomerUploadMetaDialog> {
+  final _controller = TextEditingController();
+  bool _consent = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Catatan Foto (Opsional)'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _controller,
+              maxLength: 200,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                hintText: 'Mis. AC menetes di sisi kanan...',
+              ),
+            ),
+            const SizedBox(height: 4),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _consent,
+              onChanged: (v) => setState(() => _consent = v ?? false),
+              title: const Text(
+                'Izinkan untuk pelatihan AI (opsional)',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+              subtitle: const Text(
+                'Default nonaktif. Izin dapat dicabut kapan saja.',
+                style: TextStyle(fontSize: 11),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.sage),
+          onPressed: () => Navigator.of(context).pop(
+            (caption: _controller.text, aiTrainingConsent: _consent),
+          ),
+          child: const Text('Unggah'),
+        ),
+      ],
     );
   }
 }

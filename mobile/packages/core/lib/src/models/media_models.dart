@@ -9,6 +9,13 @@ DateTime? _mediaDateTime(dynamic value) {
   return DateTime.tryParse(value.toString());
 }
 
+bool _mediaBool(dynamic value) {
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+  final s = value?.toString().toLowerCase();
+  return s == 'true' || s == '1';
+}
+
 String bookingPhotoTypeLabel(String type) => switch (type) {
       'problem' => 'Kerusakan',
       'before' => 'Sebelum',
@@ -54,6 +61,9 @@ class BookingPhotoModel {
     required this.uploadedByRole,
     required this.contentPath,
     this.createdAt,
+    this.aiTrainingConsentGranted = false,
+    this.aiTrainingConsentVersion,
+    this.aiTrainingConsentUpdatedAt,
   });
 
   final String publicId;
@@ -65,6 +75,9 @@ class BookingPhotoModel {
   final String uploadedByRole;
   final String contentPath;
   final DateTime? createdAt;
+  final bool aiTrainingConsentGranted;
+  final String? aiTrainingConsentVersion;
+  final DateTime? aiTrainingConsentUpdatedAt;
 
   String get typeLabel => bookingPhotoTypeLabel(photoType);
 
@@ -83,6 +96,10 @@ class BookingPhotoModel {
       uploadedByRole: json['uploaded_by_role']?.toString() ?? 'customer',
       contentPath: json['content_path']?.toString() ?? '',
       createdAt: _mediaDateTime(json['created_at']),
+      aiTrainingConsentGranted: _mediaBool(json['ai_training_consent_granted']),
+      aiTrainingConsentVersion: json['ai_training_consent_version']?.toString(),
+      aiTrainingConsentUpdatedAt:
+          _mediaDateTime(json['ai_training_consent_updated_at']),
     );
   }
 }

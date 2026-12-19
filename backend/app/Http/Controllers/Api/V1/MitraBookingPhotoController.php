@@ -7,7 +7,9 @@ use App\Models\Booking;
 use App\Models\BookingPhoto;
 use App\Models\TechnicianProfile;
 use App\Modules\Bookings\Enums\BookingStatus;
+use App\Modules\Ai\Services\AiTrainingConsentService;
 use App\Modules\Media\Services\PrivateMediaService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -18,6 +20,7 @@ class MitraBookingPhotoController extends Controller
 {
     public function __construct(
         private readonly PrivateMediaService $mediaService,
+        private readonly AiTrainingConsentService $consentService,
     ) {}
 
     public function index(Request $request, Booking $booking): JsonResponse
@@ -25,7 +28,7 @@ class MitraBookingPhotoController extends Controller
         $this->authorizeAssignedTechnician($request, $booking);
 
         $photos = $booking->photos()
-            ->with('uploader:id,name')
+            ->with(['uploader:id,name', 'aiTrainingConsents'])
             ->orderBy('id')
             ->get()
             ->map(fn (BookingPhoto $photo): array => $this->mediaService->transformBookingPhoto($photo, $booking, 'mitra/bookings'))
@@ -72,6 +75,19 @@ class MitraBookingPhotoController extends Controller
             'caption' => ['nullable', 'string', 'max:200'],
         ]);
 
+        $rawConsent = $request->input('ai_training_consent');
+        $grantConsent = false;
+        if ($rawConsent !== null && $rawConsent !== '') {
+            $parsedConsent = filter_var($rawConsent, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
+            if ($parsedConsent === null) {
+                return response()->json([
+                    'message' => 'Nilai izin pelatihan AI tidak valid.',
+                    'errors' => ['ai_training_consent' => ['Gunakan nilai true/false atau 1/0.']],
+                ], 422);
+            }
+            $grantConsent = $parsedConsent;
+        }
+
         $stored = $this->mediaService->storeUploadedFile(
             file: $request->file('photo'),
             directoryPrefix: 'booking-photos',
@@ -81,21 +97,35 @@ class MitraBookingPhotoController extends Controller
         );
 
         try {
-            $photo = BookingPhoto::create([
-                'booking_id' => $booking->id,
-                'uploaded_by' => $request->user()->id,
-                'photo_type' => $validated['photo_type'],
-                'object_key' => $stored['object_key'],
-                'mime_type' => $stored['mime_type'],
-                'file_size_bytes' => $stored['file_size_bytes'],
-                'caption' => $validated['caption'] ?? null,
-            ]);
+            $photo = DB::transaction(function () use ($booking, $request, $validated, $stored, $grantConsent): BookingPhoto {
+                $created = BookingPhoto::create([
+                    'booking_id' => $booking->id,
+                    'uploaded_by' => $request->user()->id,
+                    'photo_type' => $validated['photo_type'],
+                    'object_key' => $stored['object_key'],
+                    'mime_type' => $stored['mime_type'],
+                    'file_size_bytes' => $stored['file_size_bytes'],
+                    'caption' => $validated['caption'] ?? null,
+                ]);
+
+                if ($grantConsent) {
+                    $this->consentService->recordForBookingPhoto(
+                        photo: $created,
+                        user: $request->user(),
+                        actorRole: 'technician',
+                        isGranted: true,
+                        ipAddress: $request->ip(),
+                    );
+                }
+
+                return $created;
+            });
         } catch (Throwable $e) {
             $this->mediaService->deleteQuietly($stored['object_key']);
             throw $e;
         }
 
-        $photo->load('uploader:id,name');
+        $photo->load(['uploader:id,name', 'aiTrainingConsents']);
 
         return response()->json([
             'data' => $this->mediaService->transformBookingPhoto($photo, $booking, 'mitra/bookings'),
